@@ -657,6 +657,32 @@ public sealed class MainViewModel : ObservableObject
 
     private void OpenPostInBrowser()
     {
+        var postUrl = UpdateCheckService.PublicPostUri.ToString();
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = postUrl,
+                UseShellExecute = true,
+            });
+        }
+        catch
+        {
+            try
+            {
+                Clipboard.SetText(postUrl);
+            }
+            catch
+            {
+                // Ignore.
+            }
+
+            MessageBox.Show(
+                $"无法打开浏览器，发布帖链接已复制到剪贴板：\n{postUrl}",
+                "打开失败",
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void OpenAffixIdTableInBrowser()

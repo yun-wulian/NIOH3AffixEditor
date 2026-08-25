@@ -2,7 +2,9 @@ using Nioh3AffixEditor.Models;
 using Nioh3AffixEditor.Engine;
 using Nioh3AffixEditor.Services;
 using Nioh3AffixEditor.ViewModels;
+using System.Net;
 using System.Reflection;
+using System.Text;
 
 static void Require(bool condition, string message)
 {
@@ -69,26 +71,77 @@ mainVm.ApplyEquipmentCommand.Execute(null);
 Require(fakeEngine.WriteEquipmentCount == 1, "Apply equipment did not write exactly once");
 Require(fakeEngine.ReadEquipmentCount == 0, "Apply equipment performed a redundant immediate read");
 
-var updateService = new UpdateCheckService(
-    new HttpClient(),
-    new UpdateCacheStore(Path.Combine(Path.GetTempPath(), "Nioh3AffixEditor-SmokeTests", "update_cache.json")));
-var disabledRemoteResult = await updateService.CheckAsync(CancellationToken.None);
-Require(disabledRemoteResult.LocalVersion == new Version(1, 1, 0, 0), $"Update service read the wrong local version: {disabledRemoteResult.LocalVersion}");
-Require(disabledRemoteResult.RemoteVersion is null && !disabledRemoteResult.HasUpdate, "Disabled remote check unexpectedly reported an update");
-Require(new UpdateCheckResult
+var cachePath = Path.Combine(
+    Path.GetTempPath(),
+    "Nioh3AffixEditor-SmokeTests",
+    $"update_cache_{Guid.NewGuid():N}.json");
+try
 {
-    LocalVersion = new Version(1, 1, 0, 0),
-    RemoteVersion = new Version(1, 1, 0, 0),
-    PostUri = new Uri("about:blank"),
-}.HasUpdate is false, "Same version was incorrectly reported as an update");
-Require(new UpdateCheckResult
-{
-    LocalVersion = new Version(1, 1, 0, 0),
-    RemoteVersion = new Version(1, 1, 1, 0),
-    PostUri = new Uri("about:blank"),
-}.HasUpdate, "Newer remote version was not recognized");
+    const string updateHtml = """
+        <html><body>
+        <p>1.0.4:---旧版本---</p>
+        <p><strong>1.1.0:---当前版本---</strong></p>
+        <p>1.1.1:---未来版本&amp;修复---</p>
+        </body></html>
+        """;
+    using var onlineClient = new HttpClient(new StaticResponseHandler(updateHtml));
+    var updateService = new UpdateCheckService(onlineClient, new UpdateCacheStore(cachePath));
+    var updateResult = await updateService.CheckAsync(CancellationToken.None);
+    Require(updateResult.LocalVersion == new Version(1, 1, 0, 0), $"Update service read the wrong local version: {updateResult.LocalVersion}");
+    Require(updateResult.RemoteVersion == new Version(1, 1, 1, 0) && updateResult.HasUpdate, "Newer post version was not recognized");
+    Require(updateResult.RemoteVersionRaw == "1.1.1", $"Unexpected remote version text: {updateResult.RemoteVersionRaw}");
+    Require(updateResult.RemoteAnnouncementsText == "1.1.1：未来版本&修复", $"Unexpected update announcement: {updateResult.RemoteAnnouncementsText}");
+    Require(updateResult.Error is null, $"Simulated online check returned an error: {updateResult.Error}");
+    Require(updateResult.PostUri == UpdateCheckService.PublicPostUri, "Update result points to the wrong post");
 
-Console.WriteLine($"PASS version={applicationVersion} embeddedNameTables={embeddedNameTableCount} resourceFreeOptions=0 filteredRefreshes={filteredCollectionNotifications} remoteCheck=disabled comparison=pass");
+    using var offlineClient = new HttpClient(new FailingResponseHandler());
+    var cachedService = new UpdateCheckService(offlineClient, new UpdateCacheStore(cachePath));
+    var cachedResult = await cachedService.CheckAsync(CancellationToken.None);
+    Require(cachedResult.RemoteVersion == updateResult.RemoteVersion && cachedResult.HasUpdate, "Cached update result was not used offline");
+    Require(!string.IsNullOrWhiteSpace(cachedResult.Error), "Offline cache fallback did not report the network error");
+
+    using var canceledClient = new HttpClient(new CanceledResponseHandler());
+    var canceledService = new UpdateCheckService(canceledClient, new UpdateCacheStore(cachePath));
+    using var canceledSource = new CancellationTokenSource();
+    canceledSource.Cancel();
+    var canceledResult = await canceledService.CheckAsync(canceledSource.Token);
+    Require(canceledResult.RemoteVersion == updateResult.RemoteVersion, "Timed-out update check did not use cached data");
+}
+finally
+{
+    if (File.Exists(cachePath))
+    {
+        File.Delete(cachePath);
+    }
+}
+
+string? liveRemoteVersion = null;
+if (args.Contains("--live-update", StringComparer.OrdinalIgnoreCase))
+{
+    var liveCachePath = Path.Combine(
+        Path.GetTempPath(),
+        "Nioh3AffixEditor-SmokeTests",
+        $"live_update_cache_{Guid.NewGuid():N}.json");
+    try
+    {
+        using var liveClient = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        var liveService = new UpdateCheckService(liveClient, new UpdateCacheStore(liveCachePath));
+        var liveResult = await liveService.CheckAsync(CancellationToken.None);
+        Require(liveResult.Error is null, $"Live update check failed: {liveResult.Error}");
+        Require(liveResult.RemoteVersion is not null, "Live update page contained no recognizable version");
+        Require(liveResult.PostUri == UpdateCheckService.PublicPostUri, "Live update result points to the wrong post");
+        liveRemoteVersion = liveResult.RemoteVersionRaw;
+    }
+    finally
+    {
+        if (File.Exists(liveCachePath))
+        {
+            File.Delete(liveCachePath);
+        }
+    }
+}
+
+Console.WriteLine($"PASS version={applicationVersion} embeddedNameTables={embeddedNameTableCount} resourceFreeOptions=0 filteredRefreshes={filteredCollectionNotifications} updateParser=pass cacheFallback=pass liveRemote={liveRemoteVersion ?? "not-run"}");
 
 sealed class FakeAffixEngine(EquipmentData equipment) : IAffixEngine
 {
@@ -121,4 +174,35 @@ sealed class FakeAffixEngine(EquipmentData equipment) : IAffixEngine
         equipment = data;
         return Task.CompletedTask;
     }
+}
+
+sealed class StaticResponseHandler(string html) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        var response = new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(html, Encoding.UTF8, "text/html"),
+            RequestMessage = request,
+        };
+        return Task.FromResult(response);
+    }
+}
+
+sealed class FailingResponseHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+        => Task.FromException<HttpResponseMessage>(new HttpRequestException("Simulated network failure"));
+}
+
+sealed class CanceledResponseHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+        => Task.FromCanceled<HttpResponseMessage>(cancellationToken);
 }

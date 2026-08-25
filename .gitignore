@@ -8,9 +8,7 @@ Nioh3AffixCollector/
 bin/
 obj/
 publish/
-publish-test/
-publish-test-*/
-publish-dlc/
+publish-*/
 Nioh3AffixCore/build/
 Nioh3AffixCore/bin/
 Nioh3AffixCollector/**/bin/
