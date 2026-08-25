@@ -22,6 +22,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly IAffixEngine _engine;
     private readonly ProcessDiscoveryService _processDiscoveryService;
     private readonly AffixIdTable _affixIdTable;
+    private readonly ItemIdTable _itemIdTable;
     private readonly UnderworldSkillTable _underworldSkillTable;
 
     private readonly DispatcherTimer _pollTimer;
@@ -47,11 +48,12 @@ public sealed class MainViewModel : ObservableObject
         _processDiscoveryService = processDiscoveryService ?? throw new ArgumentNullException(nameof(processDiscoveryService));
 
         _affixIdTable = AffixIdTable.LoadDefault();
+        _itemIdTable = ItemIdTable.LoadDefault();
         _underworldSkillTable = UnderworldSkillTable.LoadDefault();
 
         Slots = new ObservableCollection<AffixSlotViewModel>(
             Enumerable.Range(1, 7).Select(i => new AffixSlotViewModel(_affixIdTable, i)));
-        Equipment = new EquipmentViewModel(_underworldSkillTable);
+        Equipment = new EquipmentViewModel(_itemIdTable, _underworldSkillTable);
 
         StartStopCommand = new RelayCommand(() => _ = StartStopAsync());
         OpenAffixIdTableCommand = new RelayCommand(OpenAffixIdTableInBrowser);
@@ -632,8 +634,9 @@ public sealed class MainViewModel : ObservableObject
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             await _engine.WriteEquipmentAsync(data, cts.Token);
-
-            await RefreshEquipmentAsync();
+#if TEST_BUILD
+            AppendTestLog("应用装备属性成功。\n");
+#endif
         }
         catch (NotImplementedException)
         {

@@ -21,6 +21,10 @@ add_library(Nioh3AffixCore SHARED
 # 定义导出宏
 target_compile_definitions(Nioh3AffixCore PRIVATE NIOH3AFFIXCORE_EXPORTS)
 
+if(MSVC)
+    target_compile_options(Nioh3AffixCore PRIVATE /utf-8)
+endif()
+
 # 链接 psapi
 target_link_libraries(Nioh3AffixCore PRIVATE psapi)
 

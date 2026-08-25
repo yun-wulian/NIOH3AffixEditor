@@ -7,7 +7,7 @@ typedef uint64_t QWORD;
 
 // Hook类型枚举
 enum class HookType {
-    Weapon,  // 武器Hook: 捕获rbp, 6字节原始指令
+    Weapon,  // 武器Hook: 捕获r14, 6字节原始指令
     Armor    // 装备Hook: 捕获rbx, 8字节原始指令
 };
 

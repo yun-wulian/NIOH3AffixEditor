@@ -1,6 +1,6 @@
 @echo off
 REM Nioh3AffixCore C++ DLL 构建脚本
-REM 需要安装 Visual Studio 2022 和 CMake
+REM 需要安装带 C++ 工具链的 Visual Studio 和 CMake
 
 setlocal
 
@@ -25,7 +25,7 @@ if not exist "%BUILD_DIR%" mkdir "%BUILD_DIR%"
 REM 配置 CMake (x64 Release)
 echo.
 echo Configuring CMake...
-cmake -S "%PROJECT_DIR%" -B "%BUILD_DIR%" -G "Visual Studio 17 2022" -A x64
+cmake -S "%PROJECT_DIR%" -B "%BUILD_DIR%" -A x64
 if %errorlevel% neq 0 (
     echo ERROR: CMake configuration failed
     exit /b 1
@@ -43,20 +43,8 @@ if %errorlevel% neq 0 (
 echo.
 echo ========================================
 echo Build successful!
-echo DLL location: %PROJECT_DIR%\bin\Release\Nioh3AffixCore.dll
+echo DLL location: %~dp0bin\Release\Nioh3AffixCore.dll
 echo ========================================
-
-REM 复制 DLL 到 C# 项目输出目录
-set "CSHARP_OUTPUT=%~dp0bin\Debug\net9.0-windows"
-if exist "%CSHARP_OUTPUT%" (
-    echo Copying DLL to C# output directory...
-    copy /Y "%PROJECT_DIR%\bin\Release\Nioh3AffixCore.dll" "%CSHARP_OUTPUT%\"
-)
-
-set "CSHARP_OUTPUT_RELEASE=%~dp0bin\Release\net9.0-windows"
-if exist "%CSHARP_OUTPUT_RELEASE%" (
-    copy /Y "%PROJECT_DIR%\bin\Release\Nioh3AffixCore.dll" "%CSHARP_OUTPUT_RELEASE%\"
-)
 
 echo Done!
 pause

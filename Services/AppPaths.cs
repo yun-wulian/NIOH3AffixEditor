@@ -14,6 +14,9 @@ public static class AppPaths
     public static string GetAffixIdTablePath()
         => System.IO.Path.Combine(GetAppDataDir(), "affix_id_table.csv");
 
+    public static string GetItemIdTablePath()
+        => System.IO.Path.Combine(GetAppDataDir(), "item_id_table.csv");
+
     public static string GetUnderworldSkillTablePath()
         => System.IO.Path.Combine(GetAppDataDir(), "underworld_skill_table.csv");
 }

@@ -14,6 +14,24 @@
 
         WindowStartupLocation="CenterScreen">
 
+    <Window.Resources>
+        <Style x:Key="VirtualizedSearchComboBox" TargetType="{x:Type ComboBox}">
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+            <Setter Property="ScrollViewer.IsDeferredScrollingEnabled" Value="True" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="VirtualizingPanel.CacheLength" Value="2" />
+            <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Page" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="14">
 
         <Grid.ColumnDefinitions>
@@ -232,6 +250,8 @@
 
                                     <ComboBox Grid.Column="1"
 
+                                              Style="{StaticResource VirtualizedSearchComboBox}"
+
                                               ItemsSource="{Binding FilteredAffixIdOptions}"
 
                                               IsDropDownOpen="{Binding IsAffixIdDropDownOpen}"
@@ -353,25 +373,31 @@
 
                         <TextBlock Text="物品ID" Foreground="#666" Margin="0,0,0,2" />
 
-                        <TextBox Text="{Binding ItemIdText, UpdateSourceTrigger=PropertyChanged}"
-
-                                 PreviewTextInput="NumericTextBox_PreviewTextInput"
-
-                                 DataObject.Pasting="NumericTextBox_OnPaste"
-
-                                 Margin="0,0,0,10" />
+                        <ComboBox Style="{StaticResource VirtualizedSearchComboBox}"
+                                  ItemsSource="{Binding FilteredItemOptions}"
+                                  IsDropDownOpen="{Binding IsItemDropDownOpen}"
+                                  IsEditable="True"
+                                  SelectedItem="{Binding SelectedItemOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  IsTextSearchEnabled="False"
+                                  StaysOpenOnEdit="True"
+                                  MaxDropDownHeight="360"
+                                  Text="{Binding ItemIdText, UpdateSourceTrigger=PropertyChanged}"
+                                  Margin="0,0,0,10" />
 
 
 
                         <TextBlock Text="幻化ID" Foreground="#666" Margin="0,0,0,2" />
 
-                        <TextBox Text="{Binding TransmogIdText, UpdateSourceTrigger=PropertyChanged}"
-
-                                 PreviewTextInput="NumericTextBox_PreviewTextInput"
-
-                                 DataObject.Pasting="NumericTextBox_OnPaste"
-
-                                 Margin="0,0,0,10" />
+                        <ComboBox Style="{StaticResource VirtualizedSearchComboBox}"
+                                  ItemsSource="{Binding FilteredTransmogOptions}"
+                                  IsDropDownOpen="{Binding IsTransmogDropDownOpen}"
+                                  IsEditable="True"
+                                  SelectedItem="{Binding SelectedTransmogOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  IsTextSearchEnabled="False"
+                                  StaysOpenOnEdit="True"
+                                  MaxDropDownHeight="360"
+                                  Text="{Binding TransmogIdText, UpdateSourceTrigger=PropertyChanged}"
+                                  Margin="0,0,0,10" />
 
 
 
@@ -413,7 +439,8 @@
 
                         <TextBlock Text="地狱技能ID" Foreground="#666" Margin="0,0,0,2" />
 
-                        <ComboBox ItemsSource="{Binding FilteredUnderworldSkillOptions}"
+                        <ComboBox Style="{StaticResource VirtualizedSearchComboBox}"
+                                  ItemsSource="{Binding FilteredUnderworldSkillOptions}"
 
                                   IsDropDownOpen="{Binding IsUnderworldSkillDropDownOpen}"
 

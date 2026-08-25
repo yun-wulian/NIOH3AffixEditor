@@ -28,7 +28,7 @@ bool CodeInjector::Initialize(HANDLE process, QWORD injectionPoint, HookType hoo
 
     // 根据Hook类型确定原始指令字节数
     if (hookType == HookType::Weapon) {
-        m_originalBytesCount = 6;  // mov rdx,rbp + mov rcx,r10
+        m_originalBytesCount = 6;  // mov rdx,r14 + mov rcx,rbx
     } else {
         m_originalBytesCount = 8;  // lea rcx,[r12+00000148]
     }
@@ -103,15 +103,15 @@ int CodeInjector::GenerateWeaponHookCode(BYTE* buffer, QWORD returnAddr) {
     武器Hook代码结构:
 
     newmem:
-        ; 保存 rbp 到装备基址变量
-        ; mov [m_equipmentVarAddr], rbp
-        ; 使用绝对地址方式: mov rax, addr; mov [rax], rbp
+        ; 保存 r14 到装备基址变量
+        ; mov [m_equipmentVarAddr], r14
+        ; 使用绝对地址方式: mov rax, addr; mov [rax], r14
         48 B8 [8字节地址]       ; mov rax, m_equipmentVarAddr
-        48 89 28                ; mov [rax], rbp
+        4C 89 30                ; mov [rax], r14
 
         ; 执行原始指令
-        48 8B D5                ; mov rdx, rbp
-        49 8B CA                ; mov rcx, r10
+        49 8B D6                ; mov rdx, r14
+        48 8B CB                ; mov rcx, rbx
 
         ; 跳回原位置 + 6
         ; jmp [return_addr]
@@ -127,20 +127,20 @@ int CodeInjector::GenerateWeaponHookCode(BYTE* buffer, QWORD returnAddr) {
     memcpy(&buffer[offset], &m_equipmentVarAddr, 8);
     offset += 8;
 
-    // mov [rax], rbp
-    buffer[offset++] = 0x48;
+    // mov [rax], r14
+    buffer[offset++] = 0x4C;
     buffer[offset++] = 0x89;
-    buffer[offset++] = 0x28;
+    buffer[offset++] = 0x30;
 
-    // mov rdx, rbp (原始指令)
-    buffer[offset++] = 0x48;
-    buffer[offset++] = 0x8B;
-    buffer[offset++] = 0xD5;
-
-    // mov rcx, r10 (原始指令)
+    // mov rdx, r14 (原始指令)
     buffer[offset++] = 0x49;
     buffer[offset++] = 0x8B;
-    buffer[offset++] = 0xCA;
+    buffer[offset++] = 0xD6;
+
+    // mov rcx, rbx (原始指令)
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0x8B;
+    buffer[offset++] = 0xCB;
 
     // mov rax, return_addr
     buffer[offset++] = 0x48;

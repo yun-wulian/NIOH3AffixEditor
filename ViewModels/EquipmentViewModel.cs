@@ -7,11 +7,21 @@ namespace Nioh3AffixEditor.ViewModels;
 
 public sealed class EquipmentViewModel : ObservableObject
 {
+    private readonly ItemIdTable _itemIdTable;
     private readonly UnderworldSkillTable _underworldSkillTable;
+    private readonly List<string> _allItemOptions;
     private readonly List<string> _allUnderworldSkillOptions;
 
     private string _itemIdText = "";
+    private IReadOnlyList<string> _filteredItemOptions = Array.Empty<string>();
+    private bool _isItemDropDownOpen;
+    private string? _selectedItemOption;
+    private bool _isApplyingItemSelection;
     private string _transmogIdText = "";
+    private IReadOnlyList<string> _filteredTransmogOptions = Array.Empty<string>();
+    private bool _isTransmogDropDownOpen;
+    private string? _selectedTransmogOption;
+    private bool _isApplyingTransmogSelection;
     private string _levelText = "";
     private string _equipPlusValueText = "";
     private string _qualityText = "";
@@ -19,12 +29,18 @@ public sealed class EquipmentViewModel : ObservableObject
     private IReadOnlyList<string> _filteredUnderworldSkillOptions = Array.Empty<string>();
     private bool _isUnderworldSkillDropDownOpen;
     private string? _selectedUnderworldSkillOption;
+    private bool _isApplyingUnderworldSkillSelection;
     private string _familiarityText = "";
     private bool _isUnderworld;
+    private bool _isUpdatingFromData;
 
-    public EquipmentViewModel(UnderworldSkillTable underworldSkillTable)
+    public EquipmentViewModel(ItemIdTable itemIdTable, UnderworldSkillTable underworldSkillTable)
     {
+        _itemIdTable = itemIdTable ?? throw new ArgumentNullException(nameof(itemIdTable));
         _underworldSkillTable = underworldSkillTable ?? throw new ArgumentNullException(nameof(underworldSkillTable));
+        _allItemOptions = _itemIdTable.Options.ToList();
+        _filteredItemOptions = _allItemOptions;
+        _filteredTransmogOptions = _allItemOptions;
         _allUnderworldSkillOptions = _underworldSkillTable.Options.ToList();
         _filteredUnderworldSkillOptions = _allUnderworldSkillOptions;
     }
@@ -32,13 +48,121 @@ public sealed class EquipmentViewModel : ObservableObject
     public string ItemIdText
     {
         get => _itemIdText;
-        set => SetProperty(ref _itemIdText, value);
+        set
+        {
+            if (SetProperty(ref _itemIdText, value))
+            {
+                if (_isUpdatingFromData || _isApplyingItemSelection)
+                {
+                    return;
+                }
+
+                if (_selectedItemOption is not null
+                    && !string.Equals(_selectedItemOption, value, StringComparison.OrdinalIgnoreCase))
+                {
+                    _selectedItemOption = null;
+                    OnPropertyChanged(nameof(SelectedItemOption));
+                }
+
+                UpdateFilteredItemOptions(value);
+            }
+        }
+    }
+
+    public IReadOnlyList<string> FilteredItemOptions
+    {
+        get => _filteredItemOptions;
+        private set => SetProperty(ref _filteredItemOptions, value);
+    }
+
+    public bool IsItemDropDownOpen
+    {
+        get => _isItemDropDownOpen;
+        set => SetProperty(ref _isItemDropDownOpen, value);
+    }
+
+    public string? SelectedItemOption
+    {
+        get => _selectedItemOption;
+        set
+        {
+            if (SetProperty(ref _selectedItemOption, value) && !string.IsNullOrWhiteSpace(value))
+            {
+                _isApplyingItemSelection = true;
+                try
+                {
+                    ItemIdText = _itemIdTable.TryResolveToInt16(value, out var itemId)
+                        ? _itemIdTable.FormatForDisplay(itemId)
+                        : value;
+                    FilteredItemOptions = _allItemOptions;
+                    IsItemDropDownOpen = false;
+                }
+                finally
+                {
+                    _isApplyingItemSelection = false;
+                }
+            }
+        }
     }
 
     public string TransmogIdText
     {
         get => _transmogIdText;
-        set => SetProperty(ref _transmogIdText, value);
+        set
+        {
+            if (SetProperty(ref _transmogIdText, value))
+            {
+                if (_isUpdatingFromData || _isApplyingTransmogSelection)
+                {
+                    return;
+                }
+
+                if (_selectedTransmogOption is not null
+                    && !string.Equals(_selectedTransmogOption, value, StringComparison.OrdinalIgnoreCase))
+                {
+                    _selectedTransmogOption = null;
+                    OnPropertyChanged(nameof(SelectedTransmogOption));
+                }
+
+                UpdateFilteredTransmogOptions(value);
+            }
+        }
+    }
+
+    public IReadOnlyList<string> FilteredTransmogOptions
+    {
+        get => _filteredTransmogOptions;
+        private set => SetProperty(ref _filteredTransmogOptions, value);
+    }
+
+    public bool IsTransmogDropDownOpen
+    {
+        get => _isTransmogDropDownOpen;
+        set => SetProperty(ref _isTransmogDropDownOpen, value);
+    }
+
+    public string? SelectedTransmogOption
+    {
+        get => _selectedTransmogOption;
+        set
+        {
+            if (SetProperty(ref _selectedTransmogOption, value) && !string.IsNullOrWhiteSpace(value))
+            {
+                _isApplyingTransmogSelection = true;
+                try
+                {
+                    TransmogIdText = _itemIdTable.TryResolveToInt16(value, out var itemId)
+                        ? _itemIdTable.FormatForDisplay(itemId)
+                        : value;
+                    FilteredTransmogOptions = _allItemOptions;
+                    IsTransmogDropDownOpen = false;
+                }
+                finally
+                {
+                    _isApplyingTransmogSelection = false;
+                }
+            }
+        }
     }
 
     public string LevelText
@@ -66,6 +190,11 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             if (SetProperty(ref _underworldSkillIdText, value))
             {
+                if (_isUpdatingFromData || _isApplyingUnderworldSkillSelection)
+                {
+                    return;
+                }
+
                 if (_selectedUnderworldSkillOption is not null
                     && !string.Equals(_selectedUnderworldSkillOption, value, StringComparison.OrdinalIgnoreCase))
                 {
@@ -97,8 +226,19 @@ public sealed class EquipmentViewModel : ObservableObject
         {
             if (SetProperty(ref _selectedUnderworldSkillOption, value) && !string.IsNullOrWhiteSpace(value))
             {
-                UnderworldSkillIdText = value;
-                IsUnderworldSkillDropDownOpen = false;
+                _isApplyingUnderworldSkillSelection = true;
+                try
+                {
+                    UnderworldSkillIdText = _underworldSkillTable.TryResolveToId(value, out var skillId)
+                        ? _underworldSkillTable.FormatForDisplay(skillId)
+                        : value;
+                    FilteredUnderworldSkillOptions = _allUnderworldSkillOptions;
+                    IsUnderworldSkillDropDownOpen = false;
+                }
+                finally
+                {
+                    _isApplyingUnderworldSkillSelection = false;
+                }
             }
         }
     }
@@ -120,13 +260,13 @@ public sealed class EquipmentViewModel : ObservableObject
         error = null;
         data = default!;
 
-        if (!short.TryParse(ItemIdText, out var itemId))
+        if (!_itemIdTable.TryResolveToInt16(ItemIdText, out var itemId))
         {
             error = "Invalid ItemId.";
             return false;
         }
 
-        if (!short.TryParse(TransmogIdText, out var transmogId))
+        if (!_itemIdTable.TryResolveToInt16(TransmogIdText, out var transmogId))
         {
             error = "Invalid TransmogId.";
             return false;
@@ -175,24 +315,42 @@ public sealed class EquipmentViewModel : ObservableObject
         return true;
     }
 
-    private void UpdateFilteredUnderworldSkillOptions(string? input)
+    private void UpdateFilteredItemOptions(string? input)
+    {
+        var (options, isOpen) = FilterOptions(_allItemOptions, input);
+        FilteredItemOptions = options;
+        IsItemDropDownOpen = isOpen;
+    }
+
+    private void UpdateFilteredTransmogOptions(string? input)
+    {
+        var (options, isOpen) = FilterOptions(_allItemOptions, input);
+        FilteredTransmogOptions = options;
+        IsTransmogDropDownOpen = isOpen;
+    }
+
+    private static (IReadOnlyList<string> Options, bool IsOpen) FilterOptions(
+        IReadOnlyList<string> allOptions,
+        string? input)
     {
         if (ShouldBypassTextSearch(input))
         {
-            FilteredUnderworldSkillOptions = _allUnderworldSkillOptions;
-            IsUnderworldSkillDropDownOpen = false;
-            return;
+            return (allOptions, false);
         }
 
         var keyword = input!.Trim();
-        var filtered = _allUnderworldSkillOptions
+        var filtered = allOptions
             .Where(option => option.Contains(keyword, StringComparison.OrdinalIgnoreCase))
             .ToList();
+        var isExactOption = allOptions.Any(option => option.Equals(keyword, StringComparison.OrdinalIgnoreCase));
+        return (filtered, !isExactOption && filtered.Count > 0);
+    }
 
-        FilteredUnderworldSkillOptions = filtered;
-
-        var isExactOption = _allUnderworldSkillOptions.Any(option => option.Equals(keyword, StringComparison.OrdinalIgnoreCase));
-        IsUnderworldSkillDropDownOpen = !isExactOption && filtered.Count > 0;
+    private void UpdateFilteredUnderworldSkillOptions(string? input)
+    {
+        var (options, isOpen) = FilterOptions(_allUnderworldSkillOptions, input);
+        FilteredUnderworldSkillOptions = options;
+        IsUnderworldSkillDropDownOpen = isOpen;
     }
 
     private static bool ShouldBypassTextSearch(string? input)
@@ -208,7 +366,24 @@ public sealed class EquipmentViewModel : ObservableObject
             return true;
         }
 
+        if (LooksLikeDisplayWithId(trimmed))
+        {
+            return true;
+        }
+
         return int.TryParse(trimmed, out _);
+    }
+
+    private static bool LooksLikeDisplayWithId(string text)
+    {
+        var open = text.LastIndexOf('(');
+        var close = text.LastIndexOf(')');
+        if (open < 0 || close != text.Length - 1 || close <= open)
+        {
+            return false;
+        }
+
+        return int.TryParse(text.Substring(open + 1, close - open - 1).Trim(), out _);
     }
 
     private void ResetUnderworldSkillOptions()
@@ -218,16 +393,37 @@ public sealed class EquipmentViewModel : ObservableObject
         SelectedUnderworldSkillOption = null;
     }
 
+    private void ResetItemOptions()
+    {
+        FilteredItemOptions = _allItemOptions;
+        IsItemDropDownOpen = false;
+        SelectedItemOption = null;
+        FilteredTransmogOptions = _allItemOptions;
+        IsTransmogDropDownOpen = false;
+        SelectedTransmogOption = null;
+    }
+
     public void SetFromData(EquipmentData data)
     {
-        ItemIdText = data.ItemId.ToString();
-        TransmogIdText = data.TransmogId.ToString();
-        LevelText = data.Level.ToString();
-        EquipPlusValueText = data.EquipPlusValue.ToString();
-        QualityText = data.Quality.ToString();
-        UnderworldSkillIdText = _underworldSkillTable.FormatForDisplay(data.UnderworldSkillId);
-        ResetUnderworldSkillOptions();
-        FamiliarityText = data.Familiarity.ToString();
-        IsUnderworld = data.IsUnderworld;
+        _isUpdatingFromData = true;
+        try
+        {
+            // Editable ComboBox invariant: reset selection before assigning Text.
+            ResetItemOptions();
+            ResetUnderworldSkillOptions();
+
+            ItemIdText = _itemIdTable.FormatForDisplay(data.ItemId);
+            TransmogIdText = _itemIdTable.FormatForDisplay(data.TransmogId);
+            LevelText = data.Level.ToString();
+            EquipPlusValueText = data.EquipPlusValue.ToString();
+            QualityText = data.Quality.ToString();
+            UnderworldSkillIdText = _underworldSkillTable.FormatForDisplay(data.UnderworldSkillId);
+            FamiliarityText = data.Familiarity.ToString();
+            IsUnderworld = data.IsUnderworld;
+        }
+        finally
+        {
+            _isUpdatingFromData = false;
+        }
     }
 }

@@ -1,4 +1,3 @@
-#define NIOH3AFFIXCORE_EXPORTS
 #include "exports.h"
 #include "aob_scanner.h"
 #include "code_injector.h"
@@ -902,7 +901,6 @@ NIOH3AFFIXCORE_API bool __cdecl WriteEquipmentBasicsEx(
     // 以下字段只有武器才写入
     if (isWeapon) {
         // 写入地狱技能ID (4 bytes)
-    if (isWeapon) {
         {
             QWORD addr = equipBase + EquipmentLayout::UNDERWORLD_SKILL_ID_OFFSET;
             if (!WriteProcessMemory(g_processHandle, (LPVOID)addr, &underworldSkillId, sizeof(underworldSkillId), &bytesWritten)) {
@@ -921,7 +919,6 @@ NIOH3AFFIXCORE_API bool __cdecl WriteEquipmentBasicsEx(
         }
 
         // 写入是否是地狱武器 (1 bit) - 需要读-改-写
-        {
         {
             QWORD addr = equipBase + EquipmentLayout::UNDERWORLD_FLAG_OFFSET;
             BYTE flagByte = 0;

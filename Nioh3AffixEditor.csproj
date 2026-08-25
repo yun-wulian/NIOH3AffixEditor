@@ -11,9 +11,11 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
     <!-- App versioning (shown in UI + used for update checks). -->
-    <Version>1.0.4</Version>
-    <AssemblyVersion>1.0.4.0</AssemblyVersion>
-    <FileVersion>1.0.4.0</FileVersion>
+    <Version>1.1.0</Version>
+    <AssemblyVersion>1.1.0.0</AssemblyVersion>
+    <FileVersion>1.1.0.0</FileVersion>
+    <InformationalVersion>1.1.0</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
 
     <!-- Application icon -->
     <ApplicationIcon>app.ico</ApplicationIcon>
@@ -38,6 +40,7 @@
   <!-- Exclude collector subproject sources from main editor build -->
   <ItemGroup>
     <Compile Remove="Nioh3AffixCollector\**\*.cs" />
+    <Compile Remove="tests\**\*.cs" />
     <Page Remove="Nioh3AffixCollector\**\*.xaml" />
     <ApplicationDefinition Remove="Nioh3AffixCollector\**\*.xaml" />
     <EmbeddedResource Remove="Nioh3AffixCollector\**\*" />
@@ -56,6 +59,13 @@
     <EmbeddedResource Include="Resources\affix_id_table.csv"
                       LogicalName="Nioh3AffixEditor.Resources.affix_id_table.csv"
                       Condition="Exists('Resources\affix_id_table.csv')" />
+  </ItemGroup>
+
+  <!-- Built-in item ID -> Simplified Chinese name table (dumped from game data). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\item_id_table.csv"
+                      LogicalName="Nioh3AffixEditor.Resources.item_id_table.csv"
+                      Condition="Exists('Resources\item_id_table.csv')" />
   </ItemGroup>
 
   <!-- Built-in underworld skill ID -> name table (generated from 参考代码\仁王3词条ID.xlsx) -->

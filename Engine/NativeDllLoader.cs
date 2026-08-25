@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 
 namespace Nioh3AffixEditor.Engine;
 
@@ -53,25 +54,22 @@ internal static class NativeDllLoader
             return null;
         }
 
-        // 创建临时目录
-        var tempDir = Path.Combine(Path.GetTempPath(), "Nioh3AffixEditor", GetAssemblyVersion());
+        using var buffer = new MemoryStream();
+        stream.CopyTo(buffer);
+        var dllBytes = buffer.ToArray();
+        var contentHash = Convert.ToHexString(SHA256.HashData(dllBytes));
+
+        // Include the DLL content hash so rebuilt native code cannot reuse a stale
+        // same-version, same-size extraction from an earlier application build.
+        var tempDir = Path.Combine(Path.GetTempPath(), "Nioh3AffixEditor", GetAssemblyVersion(), contentHash);
         Directory.CreateDirectory(tempDir);
 
         var dllPath = Path.Combine(tempDir, dllName);
 
-        // 如果文件已存在且大小相同，跳过提取
-        if (File.Exists(dllPath))
+        if (!File.Exists(dllPath))
         {
-            var existingSize = new FileInfo(dllPath).Length;
-            if (existingSize == stream.Length)
-            {
-                return dllPath;
-            }
+            File.WriteAllBytes(dllPath, dllBytes);
         }
-
-        // 提取DLL
-        using var fileStream = File.Create(dllPath);
-        stream.CopyTo(fileStream);
 
         return dllPath;
     }

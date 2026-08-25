@@ -10,6 +10,7 @@ obj/
 publish/
 publish-test/
 publish-test-*/
+publish-dlc/
 Nioh3AffixCore/build/
 Nioh3AffixCore/bin/
 Nioh3AffixCollector/**/bin/
@@ -19,11 +20,14 @@ Nioh3AffixCollector/**/obj/
 *.log
 *.tmp
 *.cache
+__pycache__/
+*.py[cod]
 nul
 
 # Local/reference materials not needed in source repo
 参考代码/
 
-# Personal CSV data should not be tracked
-Resources/*.csv
+# Local name-table resources are optional and are not distributed in the repository.
+Resources/
+*.xlsx
 tools/*.csv
