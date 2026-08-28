@@ -73,13 +73,28 @@ static QWORD GetActiveEquipmentBase() {
 static EquipmentType GetCurrentType() {
     UpdateCaptureTimestamps();
 
+    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
+    if (soulCoreBase != 0) {
+        BYTE recordType = 0;
+        SIZE_T bytesRead = 0;
+        if (ReadProcessMemory(
+            g_processHandle,
+            (LPCVOID)(soulCoreBase + EquipmentLayout::RECORD_TYPE_OFFSET),
+            &recordType,
+            sizeof(recordType),
+            &bytesRead
+        ) && bytesRead == sizeof(recordType)) {
+            if (recordType == EquipmentLayout::SCROLL_RECORD_TYPE) {
+                return EQUIP_TYPE_SCROLL;
+            }
+            if (recordType == EquipmentLayout::SOUL_CORE_RECORD_TYPE) {
+                return EQUIP_TYPE_SOUL_CORE;
+            }
+        }
+    }
+
     QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
     QWORD armorBase = g_armorInjector.GetEquipmentBase();
-    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
-
-    if (g_soulCoreTimestamp > g_armorTimestamp && g_soulCoreTimestamp > g_weaponTimestamp && soulCoreBase != 0) {
-        return EQUIP_TYPE_SOUL_CORE;
-    }
     if (g_armorTimestamp > g_weaponTimestamp && armorBase != 0) {
         return EQUIP_TYPE_ARMOR;
     }
@@ -1054,6 +1069,56 @@ NIOH3AFFIXCORE_API bool __cdecl WriteSoulCoreBasics(
         return false;
     }
 
+    g_lastError.clear();
+    return true;
+}
+
+NIOH3AFFIXCORE_API bool __cdecl ReadScrollBasics(uint8_t* outQuality) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (g_processHandle == nullptr) {
+        SetLastError("Not attached to a process");
+        return false;
+    }
+    if (GetCurrentType() != EQUIP_TYPE_SCROLL) {
+        SetLastError("Current record is not a scroll");
+        return false;
+    }
+    QWORD base = g_soulCoreInjector.GetEquipmentBase();
+    if (base == 0 || !outQuality) {
+        SetLastError("Scroll base address not captured yet");
+        return false;
+    }
+    SIZE_T bytesRead;
+    if (!ReadProcessMemory(g_processHandle, (LPCVOID)(base + EquipmentLayout::SCROLL_QUALITY_OFFSET), outQuality, sizeof(*outQuality), &bytesRead)
+        || bytesRead != sizeof(*outQuality)) {
+        SetLastError("Failed to read scroll quality");
+        return false;
+    }
+    g_lastError.clear();
+    return true;
+}
+
+NIOH3AFFIXCORE_API bool __cdecl WriteScrollBasics(uint8_t quality) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (g_processHandle == nullptr) {
+        SetLastError("Not attached to a process");
+        return false;
+    }
+    if (GetCurrentType() != EQUIP_TYPE_SCROLL) {
+        SetLastError("Current record is not a scroll");
+        return false;
+    }
+    QWORD base = g_soulCoreInjector.GetEquipmentBase();
+    if (base == 0) {
+        SetLastError("Scroll base address not captured yet");
+        return false;
+    }
+    SIZE_T bytesWritten;
+    if (!WriteProcessMemory(g_processHandle, (LPVOID)(base + EquipmentLayout::SCROLL_QUALITY_OFFSET), &quality, sizeof(quality), &bytesWritten)
+        || bytesWritten != sizeof(quality)) {
+        SetLastError("Failed to write scroll quality");
+        return false;
+    }
     g_lastError.clear();
     return true;
 }
