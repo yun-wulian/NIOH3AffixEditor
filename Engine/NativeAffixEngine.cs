@@ -487,36 +487,6 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         return Task.CompletedTask;
     }
 
-    public Task<ScrollData> ReadScrollAsync(CancellationToken cancellationToken)
-    {
-        ThrowIfDisposed();
-        if (!IsAttached || !IsCaptureEnabled)
-            throw new InvalidOperationException("Not ready to read scroll.");
-        if (CurrentEquipmentType != 4)
-            throw new InvalidOperationException("当前选中的不是绘卷。");
-        if (!NativeBridge.TryReadScrollBasics(out byte quality))
-        {
-            var error = NativeBridge.GetLastErrorString();
-            throw new InvalidOperationException($"Failed to read scroll quality: {error}");
-        }
-        return Task.FromResult(new ScrollData(quality));
-    }
-
-    public Task WriteScrollAsync(ScrollData data, CancellationToken cancellationToken)
-    {
-        ThrowIfDisposed();
-        if (!IsAttached || !IsCaptureEnabled)
-            throw new InvalidOperationException("Not ready to write scroll.");
-        if (CurrentEquipmentType != 4)
-            throw new InvalidOperationException("当前选中的不是绘卷。");
-        if (!NativeBridge.WriteScrollBasics(data.Quality))
-        {
-            var error = NativeBridge.GetLastErrorString();
-            throw new InvalidOperationException($"Failed to write scroll quality: {error}");
-        }
-        return Task.CompletedTask;
-    }
-
     public void Dispose()
     {
         if (_disposed) return;
