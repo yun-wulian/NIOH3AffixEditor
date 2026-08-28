@@ -31,6 +31,8 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
     /// </summary>
     public int CurrentEquipmentType => NativeBridge.GetCurrentEquipmentType();
 
+    private int CurrentAffixSlotCount => CurrentEquipmentType == 4 ? 4 : 7;
+
     // 调试属性 - 分别获取武器和装备的Hook状态和基址
     /// <summary>
     /// 武器Hook是否已启用
@@ -200,8 +202,9 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
             throw new InvalidOperationException("尚未捕获到装备基址。请在游戏中移动一次装备选择光标。");
         }
 
-        var slots = new List<AffixSlotData>(7);
-        for (int i = 0; i < 7; i++)
+        int slotCount = CurrentAffixSlotCount;
+        var slots = new List<AffixSlotData>(slotCount);
+        for (int i = 0; i < slotCount; i++)
         {
             if (NativeBridge.TryReadAffixEx(i, out int id, out int level, out byte p1, out byte p2, out byte p3, out byte p4))
             {
@@ -249,16 +252,18 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         const uint MaskPrefix4 = 1u << 5;
         const uint MaskAll = MaskId | MaskLevel | MaskPrefix1 | MaskPrefix2 | MaskPrefix3 | MaskPrefix4;
 
+        int slotCount = CurrentAffixSlotCount;
         bool canDiffWrite = _lastAffixSnapshotBase == equipBase
-            && _lastAffixSnapshot is { Count: 7 };
+            && _lastAffixSnapshot is not null
+            && _lastAffixSnapshot.Count == slotCount;
 
         AffixSlotData?[]? baselineBySlot = null;
         if (canDiffWrite)
         {
-            baselineBySlot = new AffixSlotData?[8];
+            baselineBySlot = new AffixSlotData?[slotCount + 1];
             foreach (var s in _lastAffixSnapshot!)
             {
-                if (s.SlotIndex >= 1 && s.SlotIndex <= 7)
+                if (s.SlotIndex >= 1 && s.SlotIndex <= slotCount)
                 {
                     baselineBySlot[s.SlotIndex] = s;
                 }
@@ -269,7 +274,7 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         {
             // SlotIndex 是 1-based，转换为 0-based
             int index = slot.SlotIndex - 1;
-            if (index < 0 || index >= 7)
+            if (index < 0 || index >= slotCount)
             {
                 throw new ArgumentOutOfRangeException(nameof(slots), $"Invalid slot index: {slot.SlotIndex}");
             }
@@ -308,7 +313,7 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
 
         // Refresh snapshot after successful write, so repeated Apply doesn't re-write the same fields.
         // Only do this when we have a complete, unique 7-slot set.
-        if (TryBuildSnapshot(slots, out var snapshot))
+        if (TryBuildSnapshot(slots, slotCount, out var snapshot))
         {
             _lastAffixSnapshotBase = equipBase;
             _lastAffixSnapshot = snapshot;
@@ -317,23 +322,26 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         return Task.CompletedTask;
     }
 
-    private static bool TryBuildSnapshot(IReadOnlyList<AffixSlotData> slots, out IReadOnlyList<AffixSlotData> snapshot)
+    private static bool TryBuildSnapshot(
+        IReadOnlyList<AffixSlotData> slots,
+        int slotCount,
+        out IReadOnlyList<AffixSlotData> snapshot)
     {
         snapshot = Array.Empty<AffixSlotData>();
-        if (slots.Count != 7) return false;
+        if (slots.Count != slotCount) return false;
 
-        var arr = new AffixSlotData[7];
-        var seen = new bool[7];
+        var arr = new AffixSlotData[slotCount];
+        var seen = new bool[slotCount];
         foreach (var slot in slots)
         {
             int idx = slot.SlotIndex - 1;
-            if (idx < 0 || idx >= 7) return false;
+            if (idx < 0 || idx >= slotCount) return false;
             if (seen[idx]) return false;
             seen[idx] = true;
             arr[idx] = slot;
         }
 
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < slotCount; i++)
         {
             if (!seen[i]) return false;
         }
@@ -476,6 +484,36 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
             throw new InvalidOperationException($"Failed to write soul core basics: {error}");
         }
 
+        return Task.CompletedTask;
+    }
+
+    public Task<ScrollData> ReadScrollAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        if (!IsAttached || !IsCaptureEnabled)
+            throw new InvalidOperationException("Not ready to read scroll.");
+        if (CurrentEquipmentType != 4)
+            throw new InvalidOperationException("当前选中的不是绘卷。");
+        if (!NativeBridge.TryReadScrollBasics(out byte quality))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to read scroll quality: {error}");
+        }
+        return Task.FromResult(new ScrollData(quality));
+    }
+
+    public Task WriteScrollAsync(ScrollData data, CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+        if (!IsAttached || !IsCaptureEnabled)
+            throw new InvalidOperationException("Not ready to write scroll.");
+        if (CurrentEquipmentType != 4)
+            throw new InvalidOperationException("当前选中的不是绘卷。");
+        if (!NativeBridge.WriteScrollBasics(data.Quality))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to write scroll quality: {error}");
+        }
         return Task.CompletedTask;
     }
 
