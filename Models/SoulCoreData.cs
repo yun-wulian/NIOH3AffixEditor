@@ -4,5 +4,3 @@ public sealed record SoulCoreData(
     byte EquipPlusValue,
     int Quality
 );
-
-public sealed record ScrollData(byte Quality);
