@@ -26,4 +26,7 @@ public interface IAffixEngine
 
     Task<SoulCoreData> ReadSoulCoreAsync(CancellationToken cancellationToken);
     Task WriteSoulCoreAsync(SoulCoreData data, CancellationToken cancellationToken);
+
+    Task<ScrollData> ReadScrollAsync(CancellationToken cancellationToken);
+    Task WriteScrollAsync(ScrollData data, CancellationToken cancellationToken);
 }
