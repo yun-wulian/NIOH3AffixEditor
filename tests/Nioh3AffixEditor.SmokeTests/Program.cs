@@ -181,6 +181,12 @@ sealed class FakeAffixEngine(EquipmentData equipment) : IAffixEngine
     public Task WriteSoulCoreAsync(SoulCoreData data, CancellationToken cancellationToken)
         => Task.CompletedTask;
 
+    public Task<ScrollData> ReadScrollAsync(CancellationToken cancellationToken)
+        => Task.FromResult(new ScrollData(0, 0));
+
+    public Task WriteScrollAsync(ScrollData data, CancellationToken cancellationToken)
+        => Task.CompletedTask;
+
 }
 
 sealed class StaticResponseHandler(string html) : HttpMessageHandler
