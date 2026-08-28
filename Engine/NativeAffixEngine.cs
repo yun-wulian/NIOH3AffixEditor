@@ -425,6 +425,60 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         return Task.CompletedTask;
     }
 
+    public Task<SoulCoreData> ReadSoulCoreAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+
+        if (!IsAttached)
+        {
+            throw new InvalidOperationException("Not attached to any process.");
+        }
+        if (!IsCaptureEnabled)
+        {
+            throw new InvalidOperationException("Capture not enabled.");
+        }
+        if (CurrentEquipmentType != 3)
+        {
+            throw new InvalidOperationException("当前选中的不是魂核。");
+        }
+        if (!NativeBridge.TryReadSoulCoreBasics(out byte equipPlusValue, out int quality))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to read soul core basics: {error}");
+        }
+
+        return Task.FromResult(new SoulCoreData(equipPlusValue, quality));
+    }
+
+    public Task WriteSoulCoreAsync(SoulCoreData data, CancellationToken cancellationToken)
+    {
+        ThrowIfDisposed();
+
+        if (!IsAttached)
+        {
+            throw new InvalidOperationException("Not attached to any process.");
+        }
+        if (!IsCaptureEnabled)
+        {
+            throw new InvalidOperationException("Capture not enabled.");
+        }
+        if (CurrentEquipmentType != 3)
+        {
+            throw new InvalidOperationException("当前选中的不是魂核。");
+        }
+        if (data.Quality < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(data), "Quality must not be negative.");
+        }
+        if (!NativeBridge.WriteSoulCoreBasics(data.EquipPlusValue, data.Quality))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to write soul core basics: {error}");
+        }
+
+        return Task.CompletedTask;
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
