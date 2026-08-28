@@ -29,8 +29,10 @@ bool CodeInjector::Initialize(HANDLE process, QWORD injectionPoint, HookType hoo
     // 根据Hook类型确定原始指令字节数
     if (hookType == HookType::Weapon) {
         m_originalBytesCount = 6;  // mov rdx,r14 + mov rcx,rbx
-    } else {
+    } else if (hookType == HookType::Armor) {
         m_originalBytesCount = 8;  // lea rcx,[r12+00000148]
+    } else {
+        m_originalBytesCount = 7;  // mov [rdi+000001B0],r8
     }
 
     // 备份原始代码
@@ -155,6 +157,45 @@ int CodeInjector::GenerateWeaponHookCode(BYTE* buffer, QWORD returnAddr) {
     return offset;
 }
 
+int CodeInjector::GenerateSoulCoreHookCode(BYTE* buffer, QWORD returnAddr) {
+    int offset = 0;
+
+    // Preserve rax because the original instruction does not modify it.
+    buffer[offset++] = 0x50; // push rax
+
+    // mov rax, m_equipmentVarAddr
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xB8;
+    memcpy(&buffer[offset], &m_equipmentVarAddr, 8);
+    offset += 8;
+
+    // mov [rax], r8
+    buffer[offset++] = 0x4C;
+    buffer[offset++] = 0x89;
+    buffer[offset++] = 0x00;
+
+    buffer[offset++] = 0x58; // pop rax
+
+    // mov [rdi+000001B0], r8 (original instruction)
+    buffer[offset++] = 0x4C;
+    buffer[offset++] = 0x89;
+    buffer[offset++] = 0x87;
+    buffer[offset++] = 0xB0;
+    buffer[offset++] = 0x01;
+    buffer[offset++] = 0x00;
+    buffer[offset++] = 0x00;
+
+    // mov rax, return_addr; jmp rax
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xB8;
+    memcpy(&buffer[offset], &returnAddr, 8);
+    offset += 8;
+    buffer[offset++] = 0xFF;
+    buffer[offset++] = 0xE0;
+
+    return offset;
+}
+
 int CodeInjector::GenerateArmorHookCode(BYTE* buffer, QWORD returnAddr) {
     /*
     装备Hook代码结构:
@@ -221,8 +262,10 @@ bool CodeInjector::Enable() {
     // 根据Hook类型生成不同的Hook代码
     if (m_hookType == HookType::Weapon) {
         codeSize = GenerateWeaponHookCode(hookCode, returnAddr);
-    } else {
+    } else if (m_hookType == HookType::Armor) {
         codeSize = GenerateArmorHookCode(hookCode, returnAddr);
+    } else {
+        codeSize = GenerateSoulCoreHookCode(hookCode, returnAddr);
     }
 
     // 写入 hook 代码到分配的内存
