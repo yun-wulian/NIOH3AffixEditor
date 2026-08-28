@@ -124,9 +124,6 @@ extern "C" {
         uint8_t equipPlusValue,
         int quality
     );
-    NIOH3AFFIXCORE_API bool __cdecl ReadScrollBasics(uint8_t* outQuality);
-    NIOH3AFFIXCORE_API bool __cdecl WriteScrollBasics(uint8_t quality);
-
     // 获取最后一次错误信息
     NIOH3AFFIXCORE_API const char* __cdecl GetLastErrorMessage();
 
