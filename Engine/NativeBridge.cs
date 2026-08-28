@@ -189,16 +189,6 @@ internal static partial class NativeBridge
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WriteSoulCoreBasics(byte equipPlusValue, int quality);
 
-    [LibraryImport(DllName)]
-    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static unsafe partial bool ReadScrollBasics(byte* outQuality);
-
-    [LibraryImport(DllName)]
-    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    public static partial bool WriteScrollBasics(byte quality);
-
     // 错误信息
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -279,20 +269,6 @@ internal static partial class NativeBridge
             prefix2 = tempPrefix2;
             prefix3 = tempPrefix3;
             prefix4 = tempPrefix4;
-            return result;
-        }
-    }
-
-    /// <summary>
-    /// 安全读取装备基础属性
-    /// </summary>
-    public static bool TryReadScrollBasics(out byte quality)
-    {
-        unsafe
-        {
-            byte tempQuality = 0;
-            bool result = ReadScrollBasics(&tempQuality);
-            quality = tempQuality;
             return result;
         }
     }
