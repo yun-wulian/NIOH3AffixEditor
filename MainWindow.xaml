@@ -227,9 +227,27 @@
                                     <Grid.Style>
                                         <Style TargetType="Grid">
                                             <Style.Triggers>
-                                                <DataTrigger Binding="{Binding DataContext.IsScrollEditorVisible, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding DataContext.CurrentEquipmentType, RelativeSource={RelativeSource AncestorType=Window}}" Value="4" />
+                                                        <Condition Binding="{Binding SlotIndex}" Value="5" />
+                                                    </MultiDataTrigger.Conditions>
                                                     <Setter Property="Visibility" Value="Collapsed" />
-                                                </DataTrigger>
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding DataContext.CurrentEquipmentType, RelativeSource={RelativeSource AncestorType=Window}}" Value="4" />
+                                                        <Condition Binding="{Binding SlotIndex}" Value="6" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </MultiDataTrigger>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding DataContext.CurrentEquipmentType, RelativeSource={RelativeSource AncestorType=Window}}" Value="4" />
+                                                        <Condition Binding="{Binding SlotIndex}" Value="7" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </MultiDataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </Grid.Style>
@@ -525,32 +543,6 @@
                              DataObject.Pasting="NumericTextBox_OnPaste"
                              Margin="0,0,0,10" />
                     <TextBlock Text="品质" Foreground="#666" Margin="0,0,0,2" />
-                    <TextBox Text="{Binding QualityText, UpdateSourceTrigger=PropertyChanged}"
-                             PreviewTextInput="NumericTextBox_PreviewTextInput"
-                             DataObject.Pasting="NumericTextBox_OnPaste" />
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <Border Grid.Column="4" MinWidth="260" Background="#0DFFFFFF" BorderBrush="#22000000" BorderThickness="1" CornerRadius="6" Padding="12">
-            <Border.Style>
-                <Style TargetType="Border">
-                    <Setter Property="Visibility" Value="Collapsed" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsScrollEditorVisible}" Value="True">
-                            <Setter Property="Visibility" Value="Visible" />
-                        </DataTrigger>
-                    </Style.Triggers>
-                </Style>
-            </Border.Style>
-            <DockPanel LastChildFill="True">
-                <TextBlock DockPanel.Dock="Top" Text="绘卷属性" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,10" />
-                <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
-                    <Button Content="刷新属性" Command="{Binding RefreshScrollCommand}" Padding="12,6" Margin="0,0,8,0" />
-                    <Button Content="应用属性" Command="{Binding ApplyScrollCommand}" Padding="12,6" />
-                </StackPanel>
-                <StackPanel DataContext="{Binding Scroll}">
-                    <TextBlock Text="绘卷品质" Foreground="#666" Margin="0,0,0,2" />
                     <TextBox Text="{Binding QualityText, UpdateSourceTrigger=PropertyChanged}"
                              PreviewTextInput="NumericTextBox_PreviewTextInput"
                              DataObject.Pasting="NumericTextBox_OnPaste" />
