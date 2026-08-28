@@ -80,9 +80,9 @@
 
                 <TextBlock Text="装备基址" Foreground="#666" />
 
-                <TextBlock Text="{Binding EquipmentBaseText}" FontFamily="Consolas" Foreground="#444" Margin="0,2,0,10" />
+                <TextBlock Text="{Binding EquipmentBaseText}" FontFamily="Consolas" Foreground="#444" Margin="0,2,0,4" />
 
-
+                <TextBlock Text="{Binding CurrentTargetText}" Foreground="#666" Margin="0,0,0,10" />
 
                 <TextBlock Text="{Binding UpdateHintText}" Foreground="#666" TextWrapping="Wrap" Margin="0,0,0,16" />
 
@@ -344,6 +344,16 @@
 
 
         <Border Grid.Column="4" MinWidth="260" Background="#0DFFFFFF" BorderBrush="#22000000" BorderThickness="1" CornerRadius="6" Padding="12">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsEquipmentEditorVisible}" Value="False">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
 
             <DockPanel LastChildFill="True">
 
