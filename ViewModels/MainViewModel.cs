@@ -595,7 +595,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        int slotCount = _engine is NativeAffixEngine nativeEngine && nativeEngine.CurrentEquipmentType == 4 ? 4 : 7;
+        const int slotCount = 7;
         var list = new List<AffixSlotData>(slotCount);
         foreach (var s in Slots.Take(slotCount))
         {
