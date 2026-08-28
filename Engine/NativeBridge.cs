@@ -179,6 +179,16 @@ internal static partial class NativeBridge
         [MarshalAs(UnmanagedType.U1)] bool isUnderworld
     );
 
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool ReadSoulCoreBasics(byte* outEquipPlusValue, int* outQuality);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WriteSoulCoreBasics(byte equipPlusValue, int quality);
+
     // 错误信息
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -266,6 +276,19 @@ internal static partial class NativeBridge
     /// <summary>
     /// 安全读取装备基础属性
     /// </summary>
+    public static bool TryReadSoulCoreBasics(out byte equipPlusValue, out int quality)
+    {
+        unsafe
+        {
+            byte tempEquipPlusValue = 0;
+            int tempQuality = 0;
+            bool result = ReadSoulCoreBasics(&tempEquipPlusValue, &tempQuality);
+            equipPlusValue = tempEquipPlusValue;
+            quality = tempQuality;
+            return result;
+        }
+    }
+
     public static bool TryReadEquipmentBasics(
         out short itemId,
         out short transmogId,
