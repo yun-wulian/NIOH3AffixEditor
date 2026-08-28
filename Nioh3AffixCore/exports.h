@@ -114,6 +114,16 @@ extern "C" {
         bool isUnderworld
     );
 
+    // 魂核已检查字段：+值和品质。
+    NIOH3AFFIXCORE_API bool __cdecl ReadSoulCoreBasics(
+        uint8_t* outEquipPlusValue,
+        int* outQuality
+    );
+    NIOH3AFFIXCORE_API bool __cdecl WriteSoulCoreBasics(
+        uint8_t equipPlusValue,
+        int quality
+    );
+
     // 获取最后一次错误信息
     NIOH3AFFIXCORE_API const char* __cdecl GetLastErrorMessage();
 
