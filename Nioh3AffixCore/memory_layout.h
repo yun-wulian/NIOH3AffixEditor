@@ -2,6 +2,11 @@
 
 // 装备基础属性偏移 (相对于装备基址)
 namespace EquipmentLayout {
+    constexpr int RECORD_TYPE_OFFSET = 0x0F;
+    constexpr BYTE SOUL_CORE_RECORD_TYPE = 0x40;
+    constexpr BYTE SCROLL_RECORD_TYPE = 0x01;
+    constexpr int SCROLL_QUALITY_OFFSET = 0x33;
+
     // 物品ID (2 bytes, short)
     constexpr int ITEM_ID_OFFSET = 0x00;
 
