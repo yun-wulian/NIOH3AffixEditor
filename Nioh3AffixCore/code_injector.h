@@ -7,8 +7,9 @@ typedef uint64_t QWORD;
 
 // Hook类型枚举
 enum class HookType {
-    Weapon,  // 武器Hook: 捕获r14, 6字节原始指令
-    Armor    // 装备Hook: 捕获rbx, 8字节原始指令
+    Weapon,   // 捕获 r14，覆盖 6 字节
+    Armor,    // 捕获 rbx，覆盖 8 字节
+    SoulCore  // 捕获 r8，覆盖 7 字节
 };
 
 // 代码注入器类
@@ -58,4 +59,7 @@ private:
 
     // 生成装备Hook代码
     int GenerateArmorHookCode(BYTE* buffer, QWORD returnAddr);
+
+    // 生成魂核Hook代码
+    int GenerateSoulCoreHookCode(BYTE* buffer, QWORD returnAddr);
 };
