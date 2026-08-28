@@ -66,6 +66,23 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         }
     }
 
+    /// <summary>
+    /// 魂核Hook是否已启用。
+    /// </summary>
+    public bool IsSoulCoreHookEnabled => NativeBridge.IsSoulCoreHookEnabled();
+
+    /// <summary>
+    /// 魂核记录基址。
+    /// </summary>
+    public ulong? SoulCoreBaseAddress
+    {
+        get
+        {
+            var addr = NativeBridge.GetSoulCoreBase();
+            return addr == 0 ? null : addr;
+        }
+    }
+
     public ulong? EquipmentBaseAddress
     {
         get
