@@ -32,6 +32,8 @@ public sealed class MainViewModel : ObservableObject
     private string _startButtonText = "启动修改";
     private string _simpleStatusText = "未启动（请先进入游戏并打开装备界面）";
     private string _equipmentBaseText = "-";
+    private string _currentTargetText = "当前目标：未捕获";
+    private bool _isEquipmentEditorVisible = true;
     private string _updateHintText = "";
     private string _updateAnnouncementText = "";
     private bool _isUpdateAnnouncementVisible;
@@ -97,6 +99,18 @@ public sealed class MainViewModel : ObservableObject
     {
         get => _equipmentBaseText;
         private set => SetProperty(ref _equipmentBaseText, value);
+    }
+
+    public string CurrentTargetText
+    {
+        get => _currentTargetText;
+        private set => SetProperty(ref _currentTargetText, value);
+    }
+
+    public bool IsEquipmentEditorVisible
+    {
+        get => _isEquipmentEditorVisible;
+        private set => SetProperty(ref _isEquipmentEditorVisible, value);
     }
 
     public string UpdateHintText
@@ -392,6 +406,8 @@ public sealed class MainViewModel : ObservableObject
         {
             _lastEquipmentBase = null;
             EquipmentBaseText = "-";
+            CurrentTargetText = "当前目标：未捕获";
+            IsEquipmentEditorVisible = true;
             StartButtonText = "启动修改";
             SimpleStatusText = "未启动（请先进入游戏并打开装备界面）";
             _isSkillBypassEnabled = false;
@@ -419,6 +435,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         var baseAddr = _engine.EquipmentBaseAddress;
+        UpdateCurrentTarget();
         var baseText = baseAddr is null ? "-" : $"0x{baseAddr:X}";
         if (EquipmentBaseText != baseText)
         {
@@ -445,8 +462,42 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task RefreshAllAsync()
     {
+        UpdateCurrentTarget();
         await RefreshAffixesAsync();
-        await RefreshEquipmentAsync();
+        if (IsEquipmentEditorVisible)
+        {
+            await RefreshEquipmentAsync();
+        }
+    }
+
+    private void UpdateCurrentTarget()
+    {
+        if (_engine is not NativeAffixEngine nativeEngine)
+        {
+            CurrentTargetText = "当前目标：装备";
+            IsEquipmentEditorVisible = true;
+            return;
+        }
+
+        switch (nativeEngine.CurrentEquipmentType)
+        {
+            case 3:
+                CurrentTargetText = "当前目标：魂核";
+                IsEquipmentEditorVisible = false;
+                break;
+            case 2:
+                CurrentTargetText = "当前目标：防具";
+                IsEquipmentEditorVisible = true;
+                break;
+            case 1:
+                CurrentTargetText = "当前目标：武器";
+                IsEquipmentEditorVisible = true;
+                break;
+            default:
+                CurrentTargetText = "当前目标：未捕获";
+                IsEquipmentEditorVisible = true;
+                break;
+        }
     }
 
     private async Task RefreshAffixesAsync()
@@ -592,7 +643,7 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task RefreshEquipmentAsync()
     {
-        if (!_engine.IsAttached)
+        if (!_engine.IsAttached || !IsEquipmentEditorVisible)
         {
             return;
         }
@@ -621,6 +672,12 @@ public sealed class MainViewModel : ObservableObject
         if (!_engine.IsAttached)
         {
             MessageBox.Show("请先点击启动修改。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!IsEquipmentEditorVisible)
+        {
+            MessageBox.Show("当前选中魂核。只能修改词条。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
