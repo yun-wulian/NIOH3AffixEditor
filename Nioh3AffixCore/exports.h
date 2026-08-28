@@ -15,7 +15,8 @@ typedef uint64_t QWORD;
 enum EquipmentType {
     EQUIP_TYPE_UNKNOWN = 0,
     EQUIP_TYPE_WEAPON = 1,
-    EQUIP_TYPE_ARMOR = 2
+    EQUIP_TYPE_ARMOR = 2,
+    EQUIP_TYPE_SOUL_CORE = 3
 };
 
 extern "C" {
@@ -39,8 +40,10 @@ extern "C" {
     // 调试函数 - 分别获取武器和装备的Hook状态和基址
     NIOH3AFFIXCORE_API bool __cdecl IsWeaponHookEnabled();
     NIOH3AFFIXCORE_API bool __cdecl IsArmorHookEnabled();
+    NIOH3AFFIXCORE_API bool __cdecl IsSoulCoreHookEnabled();
     NIOH3AFFIXCORE_API QWORD __cdecl GetWeaponBase();
     NIOH3AFFIXCORE_API QWORD __cdecl GetArmorBase();
+    NIOH3AFFIXCORE_API QWORD __cdecl GetSoulCoreBase();
 
     // 词条读写
     NIOH3AFFIXCORE_API bool __cdecl ReadAffix(int slotIndex, int* outId, int* outLevel);
