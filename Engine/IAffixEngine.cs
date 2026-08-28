@@ -23,4 +23,7 @@ public interface IAffixEngine
 
     Task<EquipmentData> ReadEquipmentAsync(CancellationToken cancellationToken);
     Task WriteEquipmentAsync(EquipmentData data, CancellationToken cancellationToken);
+
+    Task<SoulCoreData> ReadSoulCoreAsync(CancellationToken cancellationToken);
+    Task WriteSoulCoreAsync(SoulCoreData data, CancellationToken cancellationToken);
 }
