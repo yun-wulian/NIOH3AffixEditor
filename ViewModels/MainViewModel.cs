@@ -35,6 +35,7 @@ public sealed class MainViewModel : ObservableObject
     private string _currentTargetText = "当前目标：未捕获";
     private bool _isEquipmentEditorVisible = true;
     private bool _isSoulCoreEditorVisible;
+    private bool _isScrollEditorVisible;
     private string _updateHintText = "";
     private string _updateAnnouncementText = "";
     private bool _isUpdateAnnouncementVisible;
@@ -58,6 +59,7 @@ public sealed class MainViewModel : ObservableObject
             Enumerable.Range(1, 7).Select(i => new AffixSlotViewModel(_affixIdTable, i)));
         Equipment = new EquipmentViewModel(_itemIdTable, _underworldSkillTable);
         SoulCore = new SoulCoreViewModel();
+        Scroll = new ScrollViewModel();
 
         StartStopCommand = new RelayCommand(() => _ = StartStopAsync());
         OpenAffixIdTableCommand = new RelayCommand(OpenAffixIdTableInBrowser);
@@ -67,6 +69,8 @@ public sealed class MainViewModel : ObservableObject
         ApplyEquipmentCommand = new RelayCommand(() => _ = ApplyEquipmentAsync(), () => _engine.IsAttached);
         RefreshSoulCoreCommand = new RelayCommand(() => _ = RefreshSoulCoreAsync(), () => _engine.IsAttached);
         ApplySoulCoreCommand = new RelayCommand(() => _ = ApplySoulCoreAsync(), () => _engine.IsAttached);
+        RefreshScrollCommand = new RelayCommand(() => _ = RefreshScrollAsync(), () => _engine.IsAttached);
+        ApplyScrollCommand = new RelayCommand(() => _ = ApplyScrollAsync(), () => _engine.IsAttached);
 
         _pollTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -78,6 +82,7 @@ public sealed class MainViewModel : ObservableObject
     public ObservableCollection<AffixSlotViewModel> Slots { get; }
     public EquipmentViewModel Equipment { get; }
     public SoulCoreViewModel SoulCore { get; }
+    public ScrollViewModel Scroll { get; }
     public IReadOnlyList<string> AffixIdOptions => _affixIdTable.Options;
     public IReadOnlyList<string> UnderworldSkillOptions => _underworldSkillTable.Options;
 
@@ -89,6 +94,8 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ApplyEquipmentCommand { get; }
     public RelayCommand RefreshSoulCoreCommand { get; }
     public RelayCommand ApplySoulCoreCommand { get; }
+    public RelayCommand RefreshScrollCommand { get; }
+    public RelayCommand ApplyScrollCommand { get; }
 
     public string StartButtonText
     {
@@ -124,6 +131,12 @@ public sealed class MainViewModel : ObservableObject
     {
         get => _isSoulCoreEditorVisible;
         private set => SetProperty(ref _isSoulCoreEditorVisible, value);
+    }
+
+    public bool IsScrollEditorVisible
+    {
+        get => _isScrollEditorVisible;
+        private set => SetProperty(ref _isScrollEditorVisible, value);
     }
 
     public string UpdateHintText
@@ -424,6 +437,7 @@ public sealed class MainViewModel : ObservableObject
             CurrentTargetText = "当前目标：未捕获";
             IsEquipmentEditorVisible = true;
             IsSoulCoreEditorVisible = false;
+            IsScrollEditorVisible = false;
             StartButtonText = "启动修改";
             SimpleStatusText = "未启动（请先进入游戏并打开装备界面）";
             _isSkillBypassEnabled = false;
@@ -434,6 +448,8 @@ public sealed class MainViewModel : ObservableObject
             ApplyEquipmentCommand.NotifyCanExecuteChanged();
             RefreshSoulCoreCommand.NotifyCanExecuteChanged();
             ApplySoulCoreCommand.NotifyCanExecuteChanged();
+            RefreshScrollCommand.NotifyCanExecuteChanged();
+            ApplyScrollCommand.NotifyCanExecuteChanged();
 #if TEST_BUILD
             AppendTestLog("已停止修改。\n");
 #endif
@@ -490,6 +506,10 @@ public sealed class MainViewModel : ObservableObject
         {
             await RefreshSoulCoreAsync();
         }
+        if (IsScrollEditorVisible)
+        {
+            await RefreshScrollAsync();
+        }
     }
 
     private void UpdateCurrentTarget()
@@ -499,6 +519,7 @@ public sealed class MainViewModel : ObservableObject
             CurrentTargetText = "当前目标：装备";
             IsEquipmentEditorVisible = true;
             IsSoulCoreEditorVisible = false;
+            IsScrollEditorVisible = false;
             return;
         }
 
@@ -508,21 +529,31 @@ public sealed class MainViewModel : ObservableObject
                 CurrentTargetText = "当前目标：魂核";
                 IsEquipmentEditorVisible = false;
                 IsSoulCoreEditorVisible = true;
+                IsScrollEditorVisible = false;
+                break;
+            case 4:
+                CurrentTargetText = "当前目标：绘卷";
+                IsEquipmentEditorVisible = false;
+                IsSoulCoreEditorVisible = false;
+                IsScrollEditorVisible = true;
                 break;
             case 2:
                 CurrentTargetText = "当前目标：防具";
                 IsEquipmentEditorVisible = true;
                 IsSoulCoreEditorVisible = false;
+                IsScrollEditorVisible = false;
                 break;
             case 1:
                 CurrentTargetText = "当前目标：武器";
                 IsEquipmentEditorVisible = true;
                 IsSoulCoreEditorVisible = false;
+                IsScrollEditorVisible = false;
                 break;
             default:
                 CurrentTargetText = "当前目标：未捕获";
                 IsEquipmentEditorVisible = true;
                 IsSoulCoreEditorVisible = false;
+                IsScrollEditorVisible = false;
                 break;
         }
     }
@@ -586,8 +617,9 @@ public sealed class MainViewModel : ObservableObject
             return;
         }
 
-        var list = new List<AffixSlotData>();
-        foreach (var s in Slots)
+        int slotCount = _engine is NativeAffixEngine nativeEngine && nativeEngine.CurrentEquipmentType == 4 ? 4 : 7;
+        var list = new List<AffixSlotData>(slotCount);
+        foreach (var s in Slots.Take(slotCount))
         {
             if (!s.TryToData(out var data, out var err))
             {
@@ -733,6 +765,40 @@ public sealed class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             MessageBox.Show($"写入魂核属性失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task RefreshScrollAsync()
+    {
+        if (!_engine.IsAttached || !IsScrollEditorVisible) return;
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            Scroll.SetFromData(await _engine.ReadScrollAsync(cts.Token));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"读取绘卷属性失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task ApplyScrollAsync()
+    {
+        if (!_engine.IsAttached || !IsScrollEditorVisible) return;
+        if (!Scroll.TryToData(out var data, out var error))
+        {
+            MessageBox.Show(error ?? "输入不合法。", "输入错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await _engine.WriteScrollAsync(data, cts.Token);
+            await RefreshScrollAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"写入绘卷属性失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
