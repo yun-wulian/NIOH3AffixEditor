@@ -10,6 +10,7 @@
 static HANDLE g_processHandle = nullptr;
 static CodeInjector g_weaponInjector;   // 武器Hook
 static CodeInjector g_armorInjector;    // 装备Hook
+static CodeInjector g_soulCoreInjector; // 魂核Hook
 static SkillBypassInjector g_skillBypassInjector; // 技能学习条件绕过
 static std::recursive_mutex g_mutex;
 static std::string g_lastError;
@@ -17,20 +18,21 @@ static std::string g_lastError;
 // 时间戳和基址缓存，用于自动切换
 static QWORD g_weaponTimestamp = 0;
 static QWORD g_armorTimestamp = 0;
+static QWORD g_soulCoreTimestamp = 0;
 static QWORD g_lastWeaponBase = 0;
 static QWORD g_lastArmorBase = 0;
+static QWORD g_lastSoulCoreBase = 0;
 
 static void SetLastError(const char* msg) {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     g_lastError = msg;
 }
 
-// 更新时间戳并返回当前活动的基址
-static QWORD GetActiveEquipmentBase() {
+static void UpdateCaptureTimestamps() {
     QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
     QWORD armorBase = g_armorInjector.GetEquipmentBase();
+    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
 
-    // 检查哪个基址最近被更新
     if (weaponBase != g_lastWeaponBase && weaponBase != 0) {
         g_lastWeaponBase = weaponBase;
         g_weaponTimestamp = GetTickCount64();
@@ -39,40 +41,56 @@ static QWORD GetActiveEquipmentBase() {
         g_lastArmorBase = armorBase;
         g_armorTimestamp = GetTickCount64();
     }
-
-    // 返回最近更新的基址
-    if (g_armorTimestamp > g_weaponTimestamp && armorBase != 0) {
-        return armorBase;
-    } else if (weaponBase != 0) {
-        return weaponBase;
-    } else if (armorBase != 0) {
-        return armorBase;
+    if (soulCoreBase != g_lastSoulCoreBase && soulCoreBase != 0) {
+        g_lastSoulCoreBase = soulCoreBase;
+        g_soulCoreTimestamp = GetTickCount64();
     }
-    return 0;
 }
 
-// 获取当前装备类型
-static EquipmentType GetCurrentType() {
+// 返回最近捕获到的记录基址。
+static QWORD GetActiveEquipmentBase() {
+    UpdateCaptureTimestamps();
+
     QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
     QWORD armorBase = g_armorInjector.GetEquipmentBase();
+    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
 
-    // 更新时间戳
-    if (weaponBase != g_lastWeaponBase && weaponBase != 0) {
-        g_lastWeaponBase = weaponBase;
-        g_weaponTimestamp = GetTickCount64();
+    if (g_soulCoreTimestamp > g_armorTimestamp && g_soulCoreTimestamp > g_weaponTimestamp && soulCoreBase != 0) {
+        return soulCoreBase;
     }
-    if (armorBase != g_lastArmorBase && armorBase != 0) {
-        g_lastArmorBase = armorBase;
-        g_armorTimestamp = GetTickCount64();
+    if (g_armorTimestamp > g_weaponTimestamp && armorBase != 0) {
+        return armorBase;
     }
+    if (weaponBase != 0) {
+        return weaponBase;
+    }
+    if (armorBase != 0) {
+        return armorBase;
+    }
+    return soulCoreBase;
+}
 
-    // 判断当前类型
+static EquipmentType GetCurrentType() {
+    UpdateCaptureTimestamps();
+
+    QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
+    QWORD armorBase = g_armorInjector.GetEquipmentBase();
+    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
+
+    if (g_soulCoreTimestamp > g_armorTimestamp && g_soulCoreTimestamp > g_weaponTimestamp && soulCoreBase != 0) {
+        return EQUIP_TYPE_SOUL_CORE;
+    }
     if (g_armorTimestamp > g_weaponTimestamp && armorBase != 0) {
         return EQUIP_TYPE_ARMOR;
-    } else if (weaponBase != 0) {
+    }
+    if (weaponBase != 0) {
         return EQUIP_TYPE_WEAPON;
-    } else if (armorBase != 0) {
+    }
+    if (armorBase != 0) {
         return EQUIP_TYPE_ARMOR;
+    }
+    if (soulCoreBase != 0) {
+        return EQUIP_TYPE_SOUL_CORE;
     }
     return EQUIP_TYPE_UNKNOWN;
 }
@@ -101,8 +119,10 @@ NIOH3AFFIXCORE_API bool __cdecl AttachProcess(DWORD processId) {
     // 重置时间戳和缓存
     g_weaponTimestamp = 0;
     g_armorTimestamp = 0;
+    g_soulCoreTimestamp = 0;
     g_lastWeaponBase = 0;
     g_lastArmorBase = 0;
+    g_lastSoulCoreBase = 0;
 
     g_lastError.clear();
     return true;
@@ -117,6 +137,9 @@ NIOH3AFFIXCORE_API void __cdecl DetachProcess() {
     if (g_armorInjector.IsEnabled()) {
         g_armorInjector.Disable();
     }
+    if (g_soulCoreInjector.IsEnabled()) {
+        g_soulCoreInjector.Disable();
+    }
     if (g_skillBypassInjector.IsEnabled()) {
         g_skillBypassInjector.Disable();
     }
@@ -130,8 +153,10 @@ NIOH3AFFIXCORE_API void __cdecl DetachProcess() {
     // 重置时间戳和缓存
     g_weaponTimestamp = 0;
     g_armorTimestamp = 0;
+    g_soulCoreTimestamp = 0;
     g_lastWeaponBase = 0;
     g_lastArmorBase = 0;
+    g_lastSoulCoreBase = 0;
 
     g_lastError.clear();
 }
@@ -151,9 +176,9 @@ NIOH3AFFIXCORE_API bool __cdecl EnableCapture() {
 
     bool weaponEnabled = g_weaponInjector.IsEnabled();
     bool armorEnabled = g_armorInjector.IsEnabled();
+    bool soulCoreEnabled = g_soulCoreInjector.IsEnabled();
 
-    // 如果两个都已启用，直接返回成功
-    if (weaponEnabled && armorEnabled) {
+    if (weaponEnabled && armorEnabled && soulCoreEnabled) {
         return true;
     }
 
@@ -176,25 +201,22 @@ NIOH3AFFIXCORE_API bool __cdecl EnableCapture() {
         }
     }
 
-    // 启用装备Hook
+    // 启用装备Hook。失败不影响武器或魂核词条编辑。
     if (!armorEnabled) {
         QWORD armorInjectionPoint = AobScan(g_processHandle, AobPatterns::ARMOR_CAPTURE_AOB);
-        if (armorInjectionPoint == 0) {
-            // 装备Hook找不到不算致命错误，只记录警告
-            // 武器Hook已经成功，可以继续
-            g_lastError = "Armor AOB pattern not found. Armor editing may not work.";
-            return true; // 仍然返回成功，因为武器Hook已启用
+        if (armorInjectionPoint != 0
+            && g_armorInjector.Initialize(g_processHandle, armorInjectionPoint, HookType::Armor)) {
+            g_armorInjector.Enable();
         }
+    }
 
-        if (!g_armorInjector.Initialize(g_processHandle, armorInjectionPoint, HookType::Armor)) {
-            // 同样，装备Hook初始化失败不算致命错误
-            g_lastError = "Failed to initialize armor code injector. Armor editing may not work.";
-            return true;
-        }
-
-        if (!g_armorInjector.Enable()) {
-            g_lastError = "Failed to enable armor hook. Armor editing may not work.";
-            return true;
+    // AOB 匹配从目标指令前 12 字节开始，目标是 mov [rdi+1B0],r8。
+    if (!soulCoreEnabled) {
+        QWORD soulCorePatternStart = AobScan(g_processHandle, AobPatterns::SOUL_CORE_CAPTURE_AOB);
+        QWORD soulCoreInjectionPoint = soulCorePatternStart == 0 ? 0 : soulCorePatternStart + 12;
+        if (soulCoreInjectionPoint != 0
+            && g_soulCoreInjector.Initialize(g_processHandle, soulCoreInjectionPoint, HookType::SoulCore)) {
+            g_soulCoreInjector.Enable();
         }
     }
 
@@ -210,6 +232,9 @@ NIOH3AFFIXCORE_API void __cdecl DisableCapture() {
     }
     if (g_armorInjector.IsEnabled()) {
         g_armorInjector.Disable();
+    }
+    if (g_soulCoreInjector.IsEnabled()) {
+        g_soulCoreInjector.Disable();
     }
 }
 
@@ -253,6 +278,16 @@ NIOH3AFFIXCORE_API QWORD __cdecl GetWeaponBase() {
 NIOH3AFFIXCORE_API QWORD __cdecl GetArmorBase() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
     return g_armorInjector.GetEquipmentBase();
+}
+
+NIOH3AFFIXCORE_API bool __cdecl IsSoulCoreHookEnabled() {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    return g_soulCoreInjector.IsEnabled();
+}
+
+NIOH3AFFIXCORE_API QWORD __cdecl GetSoulCoreBase() {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    return g_soulCoreInjector.GetEquipmentBase();
 }
 
 NIOH3AFFIXCORE_API bool __cdecl ReadAffix(int slotIndex, int* outId, int* outLevel) {
