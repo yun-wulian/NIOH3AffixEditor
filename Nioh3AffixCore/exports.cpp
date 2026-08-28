@@ -979,6 +979,85 @@ NIOH3AFFIXCORE_API bool __cdecl WriteEquipmentBasicsEx(
     return true;
 }
 
+NIOH3AFFIXCORE_API bool __cdecl ReadSoulCoreBasics(
+    uint8_t* outEquipPlusValue,
+    int* outQuality
+) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+
+    if (g_processHandle == nullptr) {
+        SetLastError("Not attached to any process");
+        return false;
+    }
+    if (GetCurrentType() != EQUIP_TYPE_SOUL_CORE) {
+        SetLastError("Current record is not a soul core");
+        return false;
+    }
+
+    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
+    if (soulCoreBase == 0) {
+        SetLastError("Soul core base address not captured yet");
+        return false;
+    }
+
+    SIZE_T bytesRead;
+    if (outEquipPlusValue) {
+        QWORD addr = soulCoreBase + EquipmentLayout::EQUIPMENT_PLUS_VALUE_OFFSET;
+        if (!ReadProcessMemory(g_processHandle, (LPCVOID)addr, outEquipPlusValue, sizeof(*outEquipPlusValue), &bytesRead)) {
+            SetLastError("Failed to read soul core plus value");
+            return false;
+        }
+    }
+    if (outQuality) {
+        QWORD addr = soulCoreBase + EquipmentLayout::QUALITY_OFFSET;
+        if (!ReadProcessMemory(g_processHandle, (LPCVOID)addr, outQuality, sizeof(*outQuality), &bytesRead)) {
+            SetLastError("Failed to read soul core quality");
+            return false;
+        }
+    }
+
+    g_lastError.clear();
+    return true;
+}
+
+NIOH3AFFIXCORE_API bool __cdecl WriteSoulCoreBasics(
+    uint8_t equipPlusValue,
+    int quality
+) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+
+    if (g_processHandle == nullptr) {
+        SetLastError("Not attached to any process");
+        return false;
+    }
+    if (GetCurrentType() != EQUIP_TYPE_SOUL_CORE) {
+        SetLastError("Current record is not a soul core");
+        return false;
+    }
+
+    QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
+    if (soulCoreBase == 0) {
+        SetLastError("Soul core base address not captured yet");
+        return false;
+    }
+
+    SIZE_T bytesWritten;
+    QWORD plusAddr = soulCoreBase + EquipmentLayout::EQUIPMENT_PLUS_VALUE_OFFSET;
+    if (!WriteProcessMemory(g_processHandle, (LPVOID)plusAddr, &equipPlusValue, sizeof(equipPlusValue), &bytesWritten)) {
+        SetLastError("Failed to write soul core plus value");
+        return false;
+    }
+
+    QWORD qualityAddr = soulCoreBase + EquipmentLayout::QUALITY_OFFSET;
+    if (!WriteProcessMemory(g_processHandle, (LPVOID)qualityAddr, &quality, sizeof(quality), &bytesWritten)) {
+        SetLastError("Failed to write soul core quality");
+        return false;
+    }
+
+    g_lastError.clear();
+    return true;
+}
+
 NIOH3AFFIXCORE_API bool __cdecl EnableSkillBypass() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
 
