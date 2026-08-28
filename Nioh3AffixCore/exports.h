@@ -16,7 +16,8 @@ enum EquipmentType {
     EQUIP_TYPE_UNKNOWN = 0,
     EQUIP_TYPE_WEAPON = 1,
     EQUIP_TYPE_ARMOR = 2,
-    EQUIP_TYPE_SOUL_CORE = 3
+    EQUIP_TYPE_SOUL_CORE = 3,
+    EQUIP_TYPE_SCROLL = 4
 };
 
 extern "C" {
@@ -123,6 +124,8 @@ extern "C" {
         uint8_t equipPlusValue,
         int quality
     );
+    NIOH3AFFIXCORE_API bool __cdecl ReadScrollBasics(uint8_t* outQuality);
+    NIOH3AFFIXCORE_API bool __cdecl WriteScrollBasics(uint8_t quality);
 
     // 获取最后一次错误信息
     NIOH3AFFIXCORE_API const char* __cdecl GetLastErrorMessage();
