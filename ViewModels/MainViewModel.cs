@@ -380,6 +380,8 @@ public sealed class MainViewModel : ObservableObject
             ApplyEquipmentCommand.NotifyCanExecuteChanged();
             RefreshSoulCoreCommand.NotifyCanExecuteChanged();
             ApplySoulCoreCommand.NotifyCanExecuteChanged();
+            RefreshScrollCommand.NotifyCanExecuteChanged();
+            ApplyScrollCommand.NotifyCanExecuteChanged();
 
             await RefreshAllAsync();
 #if TEST_BUILD
