@@ -37,4 +37,10 @@ public sealed class AffixEngineNotImplemented : IAffixEngine
 
     public Task WriteEquipmentAsync(EquipmentData data, CancellationToken cancellationToken)
         => throw new NotImplementedException("Affix engine not implemented.");
+
+    public Task<SoulCoreData> ReadSoulCoreAsync(CancellationToken cancellationToken)
+        => throw new NotImplementedException("Affix engine not implemented.");
+
+    public Task WriteSoulCoreAsync(SoulCoreData data, CancellationToken cancellationToken)
+        => throw new NotImplementedException("Affix engine not implemented.");
 }
