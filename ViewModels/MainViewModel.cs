@@ -34,6 +34,7 @@ public sealed class MainViewModel : ObservableObject
     private string _equipmentBaseText = "-";
     private string _currentTargetText = "当前目标：未捕获";
     private bool _isEquipmentEditorVisible = true;
+    private bool _isSoulCoreEditorVisible;
     private string _updateHintText = "";
     private string _updateAnnouncementText = "";
     private bool _isUpdateAnnouncementVisible;
@@ -56,6 +57,7 @@ public sealed class MainViewModel : ObservableObject
         Slots = new ObservableCollection<AffixSlotViewModel>(
             Enumerable.Range(1, 7).Select(i => new AffixSlotViewModel(_affixIdTable, i)));
         Equipment = new EquipmentViewModel(_itemIdTable, _underworldSkillTable);
+        SoulCore = new SoulCoreViewModel();
 
         StartStopCommand = new RelayCommand(() => _ = StartStopAsync());
         OpenAffixIdTableCommand = new RelayCommand(OpenAffixIdTableInBrowser);
@@ -63,6 +65,8 @@ public sealed class MainViewModel : ObservableObject
         ApplyAffixesCommand = new RelayCommand(() => _ = ApplyAffixesAsync(), () => _engine.IsAttached);
         RefreshEquipmentCommand = new RelayCommand(() => _ = RefreshEquipmentAsync(), () => _engine.IsAttached);
         ApplyEquipmentCommand = new RelayCommand(() => _ = ApplyEquipmentAsync(), () => _engine.IsAttached);
+        RefreshSoulCoreCommand = new RelayCommand(() => _ = RefreshSoulCoreAsync(), () => _engine.IsAttached);
+        ApplySoulCoreCommand = new RelayCommand(() => _ = ApplySoulCoreAsync(), () => _engine.IsAttached);
 
         _pollTimer = new DispatcherTimer(DispatcherPriority.Background)
         {
@@ -73,6 +77,7 @@ public sealed class MainViewModel : ObservableObject
 
     public ObservableCollection<AffixSlotViewModel> Slots { get; }
     public EquipmentViewModel Equipment { get; }
+    public SoulCoreViewModel SoulCore { get; }
     public IReadOnlyList<string> AffixIdOptions => _affixIdTable.Options;
     public IReadOnlyList<string> UnderworldSkillOptions => _underworldSkillTable.Options;
 
@@ -82,6 +87,8 @@ public sealed class MainViewModel : ObservableObject
     public RelayCommand ApplyAffixesCommand { get; }
     public RelayCommand RefreshEquipmentCommand { get; }
     public RelayCommand ApplyEquipmentCommand { get; }
+    public RelayCommand RefreshSoulCoreCommand { get; }
+    public RelayCommand ApplySoulCoreCommand { get; }
 
     public string StartButtonText
     {
@@ -111,6 +118,12 @@ public sealed class MainViewModel : ObservableObject
     {
         get => _isEquipmentEditorVisible;
         private set => SetProperty(ref _isEquipmentEditorVisible, value);
+    }
+
+    public bool IsSoulCoreEditorVisible
+    {
+        get => _isSoulCoreEditorVisible;
+        private set => SetProperty(ref _isSoulCoreEditorVisible, value);
     }
 
     public string UpdateHintText
@@ -349,6 +362,8 @@ public sealed class MainViewModel : ObservableObject
             ApplyAffixesCommand.NotifyCanExecuteChanged();
             RefreshEquipmentCommand.NotifyCanExecuteChanged();
             ApplyEquipmentCommand.NotifyCanExecuteChanged();
+            RefreshSoulCoreCommand.NotifyCanExecuteChanged();
+            ApplySoulCoreCommand.NotifyCanExecuteChanged();
 
             await RefreshAllAsync();
 #if TEST_BUILD
@@ -408,6 +423,7 @@ public sealed class MainViewModel : ObservableObject
             EquipmentBaseText = "-";
             CurrentTargetText = "当前目标：未捕获";
             IsEquipmentEditorVisible = true;
+            IsSoulCoreEditorVisible = false;
             StartButtonText = "启动修改";
             SimpleStatusText = "未启动（请先进入游戏并打开装备界面）";
             _isSkillBypassEnabled = false;
@@ -416,6 +432,8 @@ public sealed class MainViewModel : ObservableObject
             ApplyAffixesCommand.NotifyCanExecuteChanged();
             RefreshEquipmentCommand.NotifyCanExecuteChanged();
             ApplyEquipmentCommand.NotifyCanExecuteChanged();
+            RefreshSoulCoreCommand.NotifyCanExecuteChanged();
+            ApplySoulCoreCommand.NotifyCanExecuteChanged();
 #if TEST_BUILD
             AppendTestLog("已停止修改。\n");
 #endif
@@ -468,6 +486,10 @@ public sealed class MainViewModel : ObservableObject
         {
             await RefreshEquipmentAsync();
         }
+        if (IsSoulCoreEditorVisible)
+        {
+            await RefreshSoulCoreAsync();
+        }
     }
 
     private void UpdateCurrentTarget()
@@ -476,6 +498,7 @@ public sealed class MainViewModel : ObservableObject
         {
             CurrentTargetText = "当前目标：装备";
             IsEquipmentEditorVisible = true;
+            IsSoulCoreEditorVisible = false;
             return;
         }
 
@@ -484,18 +507,22 @@ public sealed class MainViewModel : ObservableObject
             case 3:
                 CurrentTargetText = "当前目标：魂核";
                 IsEquipmentEditorVisible = false;
+                IsSoulCoreEditorVisible = true;
                 break;
             case 2:
                 CurrentTargetText = "当前目标：防具";
                 IsEquipmentEditorVisible = true;
+                IsSoulCoreEditorVisible = false;
                 break;
             case 1:
                 CurrentTargetText = "当前目标：武器";
                 IsEquipmentEditorVisible = true;
+                IsSoulCoreEditorVisible = false;
                 break;
             default:
                 CurrentTargetText = "当前目标：未捕获";
                 IsEquipmentEditorVisible = true;
+                IsSoulCoreEditorVisible = false;
                 break;
         }
     }
@@ -664,6 +691,48 @@ public sealed class MainViewModel : ObservableObject
             {
                 MessageBox.Show($"读取装备属性失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
             }
+        }
+    }
+
+    private async Task RefreshSoulCoreAsync()
+    {
+        if (!_engine.IsAttached || !IsSoulCoreEditorVisible)
+        {
+            return;
+        }
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            SoulCore.SetFromData(await _engine.ReadSoulCoreAsync(cts.Token));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"读取魂核属性失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task ApplySoulCoreAsync()
+    {
+        if (!_engine.IsAttached || !IsSoulCoreEditorVisible)
+        {
+            return;
+        }
+        if (!SoulCore.TryToData(out var data, out var error))
+        {
+            MessageBox.Show(error ?? "输入不合法。", "输入错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await _engine.WriteSoulCoreAsync(data, cts.Token);
+            await RefreshSoulCoreAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show($"写入魂核属性失败：{ex.Message}", "错误", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
