@@ -174,6 +174,12 @@ sealed class FakeAffixEngine(EquipmentData equipment) : IAffixEngine
         equipment = data;
         return Task.CompletedTask;
     }
+
+    public Task<SoulCoreData> ReadSoulCoreAsync(CancellationToken cancellationToken)
+        => Task.FromResult(new SoulCoreData(0, 0));
+
+    public Task WriteSoulCoreAsync(SoulCoreData data, CancellationToken cancellationToken)
+        => Task.CompletedTask;
 }
 
 sealed class StaticResponseHandler(string html) : HttpMessageHandler
