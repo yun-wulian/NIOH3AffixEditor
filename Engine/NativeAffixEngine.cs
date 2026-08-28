@@ -31,7 +31,7 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
     /// </summary>
     public int CurrentEquipmentType => NativeBridge.GetCurrentEquipmentType();
 
-    private int CurrentAffixSlotCount => CurrentEquipmentType == 4 ? 4 : 7;
+    private const int AffixSlotCount = 7;
 
     // 调试属性 - 分别获取武器和装备的Hook状态和基址
     /// <summary>
@@ -202,7 +202,7 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
             throw new InvalidOperationException("尚未捕获到装备基址。请在游戏中移动一次装备选择光标。");
         }
 
-        int slotCount = CurrentAffixSlotCount;
+        const int slotCount = AffixSlotCount;
         var slots = new List<AffixSlotData>(slotCount);
         for (int i = 0; i < slotCount; i++)
         {
@@ -252,7 +252,7 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
         const uint MaskPrefix4 = 1u << 5;
         const uint MaskAll = MaskId | MaskLevel | MaskPrefix1 | MaskPrefix2 | MaskPrefix3 | MaskPrefix4;
 
-        int slotCount = CurrentAffixSlotCount;
+        const int slotCount = AffixSlotCount;
         bool canDiffWrite = _lastAffixSnapshotBase == equipBase
             && _lastAffixSnapshot is not null
             && _lastAffixSnapshot.Count == slotCount;
