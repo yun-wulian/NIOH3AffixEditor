@@ -76,6 +76,10 @@ namespace AobPatterns {
     constexpr const char* ARMOR_CAPTURE_AOB =
         "49 8D 8C 24 ?? ?? ?? ?? 48 8B D3 E8 ?? ?? ?? ?? 8A 45 6F 8A 4D 67";
 
+    // 魂核选择时保存当前记录地址。Hook 在 mov [rdi+1B0],r8 处捕获 r8。
+    constexpr const char* SOUL_CORE_CAPTURE_AOB =
+        "89 8F D4 01 00 00 89 97 A8 01 00 00 4C 89 87 B0 01 00 00 44 89 8F B8 01 00 00 89 B7 BC 01 00 00";
+
     // 保留旧名称以兼容
     constexpr const char* EQUIPMENT_CAPTURE_AOB = WEAPON_CAPTURE_AOB;
 }
