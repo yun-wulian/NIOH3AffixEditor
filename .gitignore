@@ -29,3 +29,8 @@ nul
 Resources/
 *.xlsx
 tools/*.csv
+
+
+Nioh3AffixCore/build-current/
+.idea/
+tools/captures/
