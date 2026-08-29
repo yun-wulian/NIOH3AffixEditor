@@ -71,10 +71,12 @@ static QWORD GetActiveEquipmentBase() {
 }
 
 static EquipmentType GetCurrentType() {
-    UpdateCaptureTimestamps();
-
+    // The soul-core hook also retains its last captured pointer after the UI has
+    // moved to a weapon or armor.  It must therefore only be used to identify
+    // the active record when that hook supplied the active base address.
+    QWORD activeBase = GetActiveEquipmentBase();
     QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
-    if (soulCoreBase != 0) {
+    if (activeBase != 0 && activeBase == soulCoreBase) {
         BYTE recordType = 0;
         SIZE_T bytesRead = 0;
         if (ReadProcessMemory(
@@ -91,21 +93,19 @@ static EquipmentType GetCurrentType() {
                 return EQUIP_TYPE_SOUL_CORE;
             }
         }
+
+        // This capture point is dedicated to soul-core / scroll records.  Keep
+        // it as the fallback for a record whose discriminator cannot be read.
+        return EQUIP_TYPE_SOUL_CORE;
     }
 
     QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
     QWORD armorBase = g_armorInjector.GetEquipmentBase();
-    if (g_armorTimestamp > g_weaponTimestamp && armorBase != 0) {
-        return EQUIP_TYPE_ARMOR;
-    }
-    if (weaponBase != 0) {
+    if (activeBase != 0 && activeBase == weaponBase) {
         return EQUIP_TYPE_WEAPON;
     }
-    if (armorBase != 0) {
+    if (activeBase != 0 && activeBase == armorBase) {
         return EQUIP_TYPE_ARMOR;
-    }
-    if (soulCoreBase != 0) {
-        return EQUIP_TYPE_SOUL_CORE;
     }
     return EQUIP_TYPE_UNKNOWN;
 }
