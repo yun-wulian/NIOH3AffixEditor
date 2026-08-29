@@ -42,6 +42,7 @@ function table(offset, stride) {
 
 send({kind: 'scroll_environment_tables',
       manager: manager.toString(),
+      table_a80: table(0xa80, 0x1c),
       table_a98: table(0xa98, 0x30),
       table_a88: table(0xa88, 0x34)});
 """ % (json.dumps(MODULE), ENVIRONMENT_MANAGER_POINTER_RVA)
@@ -84,7 +85,7 @@ def main() -> int:
     args.out.write_text(
         json.dumps(result[0], ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    for name in ("table_a98", "table_a88"):
+    for name in ("table_a80", "table_a98", "table_a88"):
         table = result[0][name]
         print(
             f"{name}: count={table['count']} stride=0x{table['stride']:X} "

@@ -213,10 +213,10 @@ public sealed class ScrollViewModel : ObservableObject
                 flags = environment.Flags;
                 missionVariant = environment.MissionVariant;
             }
-            var exclusions = environment?.ExcludedSelectionKeys ?? Array.Empty<ushort>();
-            var environmentKey = environment?.EnvironmentKey;
-            if (!_seedResolver.TryResolve(keys, exclusions, environmentKey,
-                    out var terrainSeed, out error))
+            var resolved = environment is not null
+                ? _seedResolver.TryResolve(keys, environment, out var terrainSeed, out error)
+                : _seedResolver.TryResolve(keys, out terrainSeed, out error);
+            if (!resolved)
                 return false;
 
             data = new ScrollData(quality, challengeCount, presetId, presetCopyId,
@@ -231,7 +231,9 @@ public sealed class ScrollViewModel : ObservableObject
             MissionVariantText = $"0x{missionVariant:X8}";
             TerrainCodeText = $"0x{terrainSeed:X8}";
             CustomRuleStatusText = environment is not null
-                ? $"已解析联合种子 0x{terrainSeed:X8}；敌人组合：{environment.Enemies}。"
+                ? environment.EnemyNameHashes.Count > 0
+                    ? $"已解析联合种子 0x{terrainSeed:X8}；精确敌人组合：{environment.Enemies}。"
+                    : $"已解析联合种子 0x{terrainSeed:X8}；环境分类：{environment.Enemies}（尚未精确验证）。"
                 : $"已解析地形种子 0x{terrainSeed:X8}。";
             return true;
         }

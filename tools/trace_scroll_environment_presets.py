@@ -33,10 +33,12 @@ const localize = mod.base.add(%d);
 const presetLookup = mod.base.add(%d);
 const terrainDecode = mod.base.add(%d);
 const ruleSelector = mod.base.add(%d);
+const rendererCodeRva = 0x1f0b000;
 let active = false;
 let sequence = 0;
 let scroll = ptr(0);
 const seenLocalization = new Set();
+let enemyOrdinal = 0;
 
 function u8(address, offset) {
   try { return address.add(offset).readU8(); } catch (_) { return -1; }
@@ -54,6 +56,14 @@ function bytes(address, count) {
 function hex(value, width) {
   return value < 0 ? null : '0x' + value.toString(16).padStart(width, '0');
 }
+function pointerSnapshot(address) {
+  try {
+    if (address.isNull()) return null;
+    const range = Process.findRangeByAddress(address);
+    if (range === null || range.protection.indexOf('r') < 0) return null;
+    return {address: address.toString(), bytes: bytes(address, 0x20)};
+  } catch (_) { return null; }
+}
 
 Interceptor.attach(setup, {
   onEnter() {
@@ -63,6 +73,7 @@ Interceptor.attach(setup, {
     scroll = candidate;
     sequence++;
     seenLocalization.clear();
+    enemyOrdinal = 0;
     send({
       kind: 'environment_scroll', sequence: sequence, scroll: scroll.toString(),
       preset_id: u16(scroll, 0x10), preset_copy_id: u16(scroll, 0x12),
@@ -98,8 +109,6 @@ Interceptor.attach(terrainDecode, {
     this.capture = active;
     if (!this.capture) return;
     this.seed = this.context.r8.toUInt32();
-    this.output = ptr(0);
-    try { this.output = this.context.rsp.add(0x28).readPointer(); } catch (_) {}
     this.category = this.context.rcx.toUInt32() & 0xff;
     this.scrollType = this.context.rdx.toUInt32() & 0xff;
     this.output = ptr(0);
@@ -119,6 +128,8 @@ Interceptor.attach(ruleSelector, {
     this.capture = active;
     if (!this.capture) return;
     this.seed = this.context.r8.toUInt32();
+    this.output = ptr(0);
+    try { this.output = this.context.rsp.add(0x28).readPointer(); } catch (_) {}
     const excluded = [];
     try {
       const begin = this.context.r9.readPointer();
@@ -157,12 +168,34 @@ Interceptor.attach(localize, {
     seenLocalization.add(key);
     send({kind: 'environment_localization', sequence: sequence,
           hash: hash, hash_hex: hex(hash, 8), callsite_rva: callsite});
+    if (callsite === '0x1f0ce26') {
+      enemyOrdinal++;
+      const registerNames = ['rdx', 'r8', 'r9', 'rbx', 'rsi', 'rdi', 'r12', 'r13', 'r14', 'r15'];
+      const registers = {};
+      const snapshots = {};
+      for (const name of registerNames) {
+        const value = this.context[name];
+        registers[name] = value.toString();
+        const snapshot = pointerSnapshot(value);
+        if (snapshot !== null) snapshots[name] = snapshot;
+      }
+      send({kind: 'environment_enemy_context', sequence: sequence,
+            ordinal: enemyOrdinal, hash: hash, hash_hex: hex(hash, 8),
+            registers: registers, snapshots: snapshots,
+            enemy_records: bytes(this.context.r13,
+              Math.min(this.context.rdx.toUInt32() * 12, 0x100)),
+            backtrace: Thread.backtrace(this.context, Backtracer.ACCURATE)
+              .map(address => address.sub(mod.base).toString()),
+            stack: bytes(this.context.rsp, 0x40)});
+    }
   }
 });
 
 send({kind: 'ready', setup: setup.toString(), localize: localize.toString(),
       preset_lookup: presetLookup.toString(), terrain_decode: terrainDecode.toString(),
       rule_selector: ruleSelector.toString()});
+send({kind: 'environment_renderer_code', rva: rendererCodeRva,
+      code: bytes(mod.base.add(rendererCodeRva), 0x2500)});
 """ % (
     json.dumps(MODULE), SETUP_RVA, LOCALIZE_RVA, PRESET_LOOKUP_RVA,
     TERRAIN_DECODE_RVA, RULE_SELECTOR_RVA
@@ -200,6 +233,9 @@ def main() -> int:
             print(json.dumps(message, ensure_ascii=False), flush=True)
             return
         event = message["payload"]
+        if event.get("kind") == "environment_renderer_code":
+            events.append(event)
+            return
         if event.get("kind") == "environment_localization":
             event["text"] = locale.get(event["hash"], f"0x{event['hash']:08X}")
         elif event.get("kind") == "environment_scroll":

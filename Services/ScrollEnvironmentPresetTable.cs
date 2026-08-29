@@ -88,10 +88,17 @@ public sealed class ScrollEnvironmentPresetTable
                 .Where(key => key.HasValue)
                 .Select(key => key!.Value)
                 .ToArray();
+            var enemyNameHashes = fields.Count > 11
+                ? fields[11].Split(';', StringSplitOptions.RemoveEmptyEntries)
+                    .Select(field => TryUInt32(field, out var hash) ? (uint?)hash : null)
+                    .Where(hash => hash.HasValue)
+                    .Select(hash => hash!.Value)
+                    .ToArray()
+                : Array.Empty<uint>();
             result.Add(new ScrollEnvironmentPreset(
                 fields[0].Trim(), presetId, presetCopyId, parameterCode, flags,
                 missionVariant, sourceSeed, environmentKey, fields[8].Trim(), fields[9].Trim(),
-                excluded));
+                excluded, enemyNameHashes));
         }
         return new ScrollEnvironmentPresetTable(result
             .OrderBy(item => item.TerrainKind, StringComparer.OrdinalIgnoreCase)

@@ -70,10 +70,16 @@ var seedResolver = ScrollRuleSeedResolver.LoadDefault();
 Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not load");
 var environmentPresets = ScrollEnvironmentPresetTable.LoadDefault();
 Require(environmentPresets.Options.Count == 13, "Scroll environment presets did not load");
+var enemySeedDecoder = ScrollEnemySeedDecoder.LoadDefault();
 foreach (var environment in environmentPresets.Presets)
 {
     Require(ScrollEnvironmentSeedDecoder.Decode(environment.SourceSeed) == environment.EnvironmentKey,
         $"Environment decoder did not reproduce {environment.Name}");
+    if (environment.EnemyNameHashes.Count > 0)
+    {
+        Require(enemySeedDecoder.Matches(environment.SourceSeed, 3, environment.EnemyNameHashes),
+            $"Enemy selector did not reproduce {environment.Name}");
+    }
 }
 Require(ScrollEnvironmentSeedDecoder.Decode(0x0001EF2F) == 0x2C7D,
     "Environment decoder did not reproduce the observed mismatched enemy seed");
@@ -84,6 +90,8 @@ Require(seedResolver.Matches(
         new ushort[] { 0xA47F, 0x7878, 0x4839 },
         yanagiEnvironment.ExcludedSelectionKeys),
     "Captured environment exclusions did not reproduce its original rules");
+Require(!enemySeedDecoder.Matches(0x0131A05C, 3, yanagiEnvironment.EnemyNameHashes),
+    "Enemy selector accepted the known grass-cutter mismatch");
 Require(seedResolver.Matches(0x0785446C, new ushort[] { 0x2141 }),
     "Known preferred-drop seed did not reproduce the game result");
 Require(seedResolver.TryResolve(new ushort[] { 0x2141 }, out var preferredDropSeed, out var seedError)
@@ -112,18 +120,15 @@ customScrollVm.UseCustomRules = true;
 customScrollVm.SelectedCustomRule1 = automaticVariant.Display;
 customScrollVm.SelectedCustomRule2 = ichinanVariant.Display;
 customScrollVm.SelectedCustomRule3 = "（无）";
-customScrollVm.SelectedCustomEnvironment = yanagiEnvironment.DisplayName;
 Require(customScrollVm.TryToData(out var customScroll, out scrollError),
     scrollError ?? "Custom scroll rules did not build");
-Require(customScroll.RulePresetId == 0x0238
-    && customScroll.RulePresetCopyId == 0x0238
+Require(customScroll.RulePresetId == 0x01C6
+    && customScroll.RulePresetCopyId == 0x01C6
     && customScroll.RuleParameterCode == 0x132E29AA
-    && customScroll.RuleFlags == 0x0F800084
-    && customScroll.MissionVariant == 0x00004BAD
-    && seedResolver.Matches(customScroll.TerrainCode, new ushort[] { 0x634C, 0xF03E })
-    && ScrollEnvironmentSeedDecoder.Matches(
-        customScroll.TerrainCode, yanagiEnvironment.EnvironmentKey),
-    "Custom scroll header did not use the selected environment base and resolved terrain seed");
+    && customScroll.RuleFlags == 0x0F800080
+    && customScroll.MissionVariant == 0x000044DE
+    && seedResolver.Matches(customScroll.TerrainCode, new ushort[] { 0x634C, 0xF03E }),
+    "Custom scroll header did not use the default base and resolved terrain seed");
 customScrollVm.SetFromData(customScroll);
 Require(customScrollVm.UseCustomRules
     && customScrollVm.Rule1Text == automaticVariant.Display

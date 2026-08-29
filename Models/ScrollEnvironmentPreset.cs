@@ -11,7 +11,8 @@ public sealed record ScrollEnvironmentPreset(
     ushort EnvironmentKey,
     string TerrainKind,
     string Enemies,
-    IReadOnlyList<ushort> ExcludedSelectionKeys)
+    IReadOnlyList<ushort> ExcludedSelectionKeys,
+    IReadOnlyList<uint> EnemyNameHashes)
 {
     public string DisplayName => $"{Name} (0x{PresetId:X4})";
 }

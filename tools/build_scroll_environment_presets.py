@@ -17,7 +17,7 @@ DEFAULT_AUDIT = ROOT / "tools" / "generated" / "scroll_environment_presets.json"
 FIELDS = (
     "name", "preset_id", "preset_copy_id", "parameter_code", "flags",
     "mission_variant", "source_seed", "environment_key", "terrain_kind",
-    "enemies", "excluded_selection_keys",
+    "enemies", "excluded_selection_keys", "enemy_name_hashes",
 )
 MARKUP = re.compile(r"^\^[0-9]+~[^~]+~")
 
@@ -64,13 +64,14 @@ def build_rows(capture: Path) -> list[dict]:
             continue
         seen_headers.add(header_key)
 
-        enemies = [
-            MARKUP.sub("", str(item.get("text", "")))
+        enemy_events = [
+            item
             for item in group
             if item.get("kind") == "environment_localization"
             and item.get("callsite_rva") == "0x1f0ce26"
             and item.get("text")
         ]
+        enemies = [MARKUP.sub("", str(item["text"])) for item in enemy_events]
         if not enemies:
             raise BuildError(f"sequence {sequence}: no rendered enemy names")
         is_hell = any(
@@ -97,6 +98,10 @@ def build_rows(capture: Path) -> list[dict]:
             "terrain_kind": terrain_kind,
             "enemies": enemy_text,
             "excluded_selection_keys": real_exclusions,
+            "enemy_name_hashes": [
+                int(item["hash"]) for item in enemy_events
+                if isinstance(item.get("hash"), int)
+            ],
         })
     if not result:
         raise BuildError("capture contains no complete environment records")
@@ -119,6 +124,9 @@ def write_csv(path: Path, rows: list[dict]) -> None:
                 row[field] = f"0x{source[field]:08X}"
             row["excluded_selection_keys"] = ";".join(
                 f"0x{key:04X}" for key in source["excluded_selection_keys"]
+            )
+            row["enemy_name_hashes"] = ";".join(
+                f"0x{value:08X}" for value in source["enemy_name_hashes"]
             )
             writer.writerow(row)
 

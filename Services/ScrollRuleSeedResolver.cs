@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Text;
+using Nioh3AffixEditor.Models;
 
 namespace Nioh3AffixEditor.Services;
 
@@ -14,7 +15,9 @@ public sealed class ScrollRuleSeedResolver
     private readonly Candidate[] _candidates;
     private readonly Dictionary<ushort, Candidate> _byKey;
     private readonly ushort[] _firstDrawKeys;
+    private readonly ScrollEnemySeedDecoder _enemyDecoder;
     private readonly ConcurrentDictionary<string, uint> _cache = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _missCache = new(StringComparer.Ordinal);
 
     private sealed record Candidate(
         ushort RuleId,
@@ -36,6 +39,7 @@ public sealed class ScrollRuleSeedResolver
             for (var index = 0; index < candidate.Weights[2]; index++) first.Add(candidate.SelectionKey);
         }
         _firstDrawKeys = first.ToArray();
+        _enemyDecoder = ScrollEnemySeedDecoder.LoadDefault();
     }
 
     public int CandidateCount => _candidates.Length;
@@ -114,6 +118,24 @@ public sealed class ScrollRuleSeedResolver
         ushort? environmentKey,
         out uint seed,
         out string? error)
+        => TryResolveCore(desiredKeys, excludedKeys, environmentKey,
+            Array.Empty<uint>(), out seed, out error);
+
+    public bool TryResolve(
+        IReadOnlyList<ushort> desiredKeys,
+        ScrollEnvironmentPreset environment,
+        out uint seed,
+        out string? error)
+        => TryResolveCore(desiredKeys, environment.ExcludedSelectionKeys,
+            environment.EnvironmentKey, environment.EnemyNameHashes, out seed, out error);
+
+    private bool TryResolveCore(
+        IReadOnlyList<ushort> desiredKeys,
+        IReadOnlyCollection<ushort> excludedKeys,
+        ushort? environmentKey,
+        IReadOnlyCollection<uint> enemyNameHashes,
+        out uint seed,
+        out string? error)
     {
         seed = 0;
         error = null;
@@ -156,7 +178,17 @@ public sealed class ScrollRuleSeedResolver
             + "/" + string.Join('-', excluded.Order().Select(
                 key => key.ToString("X4", CultureInfo.InvariantCulture)))
             + "/" + (environmentKey?.ToString("X4", CultureInfo.InvariantCulture) ?? "----");
+        if (enemyNameHashes.Count > 0)
+            cacheKey += "/" + string.Join('-', enemyNameHashes.Order()
+                .Select(hash => hash.ToString("X8", CultureInfo.InvariantCulture)));
         if (_cache.TryGetValue(cacheKey, out seed)) return true;
+        if (_missCache.ContainsKey(cacheKey))
+        {
+            error = enemyNameHashes.Count > 0
+                ? "该规则顺序与精确敌人组合无法由同一个绘卷种子产生，请调整规则顺序、档位或敌人组合。"
+                : "该规则顺序与当前环境约束无法由同一个绘卷种子产生，请调整选项。";
+            return false;
+        }
 
         var firstDrawKeys = excluded.Count == 0 ? _firstDrawKeys : BuildFirstDrawKeys(excluded);
         if (firstDrawKeys.Length == 0)
@@ -180,6 +212,8 @@ public sealed class ScrollRuleSeedResolver
                 if (environmentKey.HasValue
                     && !ScrollEnvironmentSeedDecoder.Matches(candidateSeed, environmentKey.Value)) continue;
                 if (!MatchesCore(candidateSeed, desiredKeys, excluded, firstDrawKeys)) continue;
+                if (enemyNameHashes.Count > 0
+                    && !_enemyDecoder.Matches(candidateSeed, 3, enemyNameHashes)) continue;
                 Interlocked.CompareExchange(ref found, candidateSeed, -1);
                 loopState.Stop();
                 break;
@@ -188,8 +222,11 @@ public sealed class ScrollRuleSeedResolver
 
         if (found < 0)
         {
+            _missCache[cacheKey] = 0;
             error = environmentKey.HasValue
-                ? "该规则顺序与敌人组合无法由同一个绘卷种子产生，请调整规则顺序、档位或敌人组合。"
+                ? enemyNameHashes.Count > 0
+                    ? "该规则顺序与精确敌人组合无法由同一个绘卷种子产生，请调整规则顺序、档位或敌人组合。"
+                    : "该规则顺序与敌人环境分类无法由同一个绘卷种子产生，请调整规则顺序、档位或敌人组合。"
                 : "该规则顺序无法由游戏的绘卷生成算法产生，请调整规则顺序或档位。";
             return false;
         }
