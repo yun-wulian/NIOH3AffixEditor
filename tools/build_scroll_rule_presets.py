@@ -73,6 +73,7 @@ class PresetKey:
 class Rule:
     display: str
     rule_id: int | None
+    selection_key: int | None
 
 
 @dataclass(frozen=True)
@@ -158,7 +159,13 @@ def parse_manifest(path: Path) -> list[Preset]:
                 raise CompileError(f"{rule_context}.display: expected non-empty string")
             raw_id = raw_rule.get("rule_id")
             rule_id = None if raw_id is None else parse_integer(raw_id, f"{rule_context}.rule_id", 0xFFFF)
-            rules.append(Rule(display.strip(), rule_id))
+            raw_key = raw_rule.get("selection_key")
+            selection_key = (
+                None
+                if raw_key is None
+                else parse_integer(raw_key, f"{rule_context}.selection_key", 0xFFFF)
+            )
+            rules.append(Rule(display.strip(), rule_id, selection_key))
 
         verification = raw.get("verification", {})
         if not isinstance(verification, dict):
@@ -230,7 +237,12 @@ def validate_runtime_ids(
                 "name": preset.name,
                 "header": preset.key.as_dict(),
                 "rules": [
-                    {"slot": index + 1, "rule_id": resolved_ids[index], "display": rule.display}
+                    {
+                        "slot": index + 1,
+                        "selection_key": rule.selection_key,
+                        "rule_id": resolved_ids[index],
+                        "display": rule.display,
+                    }
                     for index, rule in enumerate(preset.rules)
                 ],
                 "capture_verified": observed is not None,

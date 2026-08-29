@@ -12,9 +12,9 @@
         "terrain_code": "0x02AEB242"
       },
       "rules": [
-        { "rule_id": "0x0881", "display": "同行者（柳生宗矩）" },
-        { "rule_id": "0x1321", "display": "正面与负面效果强化 +35%" },
-        { "rule_id": "0x07A6", "display": "自动发动（波动符）30秒" }
+        { "selection_key": "0x441D", "rule_id": "0x0881", "display": "同行者（柳生宗矩）" },
+        { "selection_key": "0x6788", "rule_id": "0x1321", "display": "正面与负面效果强化 +35%" },
+        { "selection_key": "0x563E", "rule_id": "0x07A6", "display": "自动发动（波动符）30秒" }
       ],
       "verification": { "status": "game_verified", "note": "原始目标绘卷" }
     },
@@ -29,9 +29,9 @@
         "terrain_code": "0x0BAE814C"
       },
       "rules": [
-        { "rule_id": "0x00F7", "display": "赋予吸取体力" },
-        { "rule_id": "0x135B", "display": "属性伤害与异常状态累积增加" },
-        { "rule_id": "0x0652", "display": "自动发动（原符咒）30秒" }
+        { "selection_key": "0x359A", "rule_id": "0x00F7", "display": "赋予吸取体力" },
+        { "selection_key": "0xA865", "rule_id": "0x135B", "display": "属性伤害与异常状态累积增加" },
+        { "selection_key": "0xABB8", "rule_id": "0x0652", "display": "自动发动（原符咒）30秒" }
       ],
       "verification": { "status": "capture_verified" }
     },
@@ -63,9 +63,9 @@
         "terrain_code": "0x09800A02"
       },
       "rules": [
-        { "rule_id": "0x0437", "display": "自动发动（禁风符）60秒" },
-        { "rule_id": "0x1305", "display": "正面与负面效果强化 +25%" },
-        { "rule_id": "0x0094", "display": "威猛 +10%" }
+        { "selection_key": "0x671E", "rule_id": "0x0437", "display": "自动发动（禁风符）60秒" },
+        { "selection_key": "0xF801", "rule_id": "0x1305", "display": "正面与负面效果强化 +25%" },
+        { "selection_key": "0x2752", "rule_id": "0x0094", "display": "威猛 +10%" }
       ],
       "verification": { "status": "capture_verified" }
     },
@@ -81,8 +81,8 @@
       },
       "rules": [
         { "rule_id": null, "display": "九头龙的恩宠 +30%" },
-        { "rule_id": "0x0000", "display": "无" },
-        { "rule_id": "0x0000", "display": "无" }
+        { "selection_key": "0x0000", "rule_id": "0x0000", "display": "无" },
+        { "selection_key": "0x0000", "rule_id": "0x0000", "display": "无" }
       ],
       "verification": { "status": "legacy_verified", "note": "规则 1 尚未关联运行时 Rule ID" }
     },
@@ -97,9 +97,9 @@
         "terrain_code": "0x0971DC44"
       },
       "rules": [
-        { "rule_id": "0x03A2", "display": "自动发动（从雷符）60秒" },
-        { "rule_id": "0x00AE", "display": "威猛 +25%" },
-        { "rule_id": "0x13FF", "display": "获得金钱 +100%" }
+        { "selection_key": "0xA47F", "rule_id": "0x03A2", "display": "自动发动（从雷符）60秒" },
+        { "selection_key": "0x7878", "rule_id": "0x00AE", "display": "威猛 +25%" },
+        { "selection_key": "0x4839", "rule_id": "0x13FF", "display": "获得金钱 +100%" }
       ],
       "verification": { "status": "game_verified", "note": "完整六字段写入后规则、敌人及地形同步改变" }
     }

@@ -38,6 +38,8 @@ class ScrollRulePresetCompilerTests(unittest.TestCase):
             audit = json.loads(audit_out.read_text(encoding="utf-8"))
             self.assertEqual(6, audit["preset_count"])
             self.assertEqual(6, len({row["key"] for row in audit["presets"]}))
+            target = next(row for row in audit["presets"] if row["name"] == "目标绘卷·波动符")
+            self.assertEqual([0x441D, 0x6788, 0x563E], [rule["selection_key"] for rule in target["rules"]])
 
     def test_duplicate_six_field_key_is_rejected(self):
         manifest = {
