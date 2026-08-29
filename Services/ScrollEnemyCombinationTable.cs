@@ -74,11 +74,31 @@ public sealed class ScrollEnemyCombinationTable
     {
         if (string.IsNullOrWhiteSpace(text)) return Array.Empty<string>();
         var terms = text.Split(new[] { ' ', '／', '/', '、', ',' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return Combinations.Where(item => terms.All(term =>
-                item.EnemyNames.Contains(term, StringComparison.OrdinalIgnoreCase)
-                || item.Seed.ToString("X8", CultureInfo.InvariantCulture).Contains(term, StringComparison.OrdinalIgnoreCase)))
+        return Combinations.Select(item => new
+            {
+                Item = item,
+                Names = new[] { item.Enemy1, item.Enemy2, item.Enemy3 }
+                    .Where(name => !string.IsNullOrWhiteSpace(name)).ToArray(),
+            })
+            .Select(candidate => new
+            {
+                candidate.Item,
+                EnemyCount = candidate.Names.Length,
+                Positions = terms.Select(term =>
+                {
+                    var position = Array.FindIndex(candidate.Names, name =>
+                        name.Contains(term, StringComparison.OrdinalIgnoreCase));
+                    if (position >= 0) return position;
+                    return candidate.Item.Seed.ToString("X8", CultureInfo.InvariantCulture)
+                        .Contains(term, StringComparison.OrdinalIgnoreCase) ? 3 : -1;
+                }).ToArray(),
+            })
+            .Where(candidate => candidate.Positions.All(position => position >= 0))
+            .OrderBy(candidate => candidate.EnemyCount)
+            .ThenBy(candidate => string.Join(',', candidate.Positions.Select(position => position.ToString("D2", CultureInfo.InvariantCulture))), StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.Item.Seed)
             .Take(limit)
-            .Select(item => item.DisplayName)
+            .Select(candidate => candidate.Item.DisplayName)
             .ToArray();
     }
 
