@@ -28,6 +28,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly ScrollRuleVariantTable _scrollRuleVariantTable;
     private readonly ScrollRuleSeedResolver _scrollRuleSeedResolver;
     private readonly ScrollEnvironmentPresetTable _scrollEnvironmentPresetTable;
+    private readonly ScrollEnemyCombinationTable _scrollEnemyCombinationTable;
 
     private readonly DispatcherTimer _pollTimer;
     private ulong? _lastEquipmentBase;
@@ -62,6 +63,7 @@ public sealed class MainViewModel : ObservableObject
         _scrollRuleVariantTable = ScrollRuleVariantTable.LoadDefault();
         _scrollRuleSeedResolver = ScrollRuleSeedResolver.LoadDefault();
         _scrollEnvironmentPresetTable = ScrollEnvironmentPresetTable.LoadDefault();
+        _scrollEnemyCombinationTable = ScrollEnemyCombinationTable.LoadDefault();
 
         Slots = new ObservableCollection<AffixSlotViewModel>(
             Enumerable.Range(1, 7).Select(i => new AffixSlotViewModel(_affixIdTable, i)));
@@ -69,7 +71,7 @@ public sealed class MainViewModel : ObservableObject
         SoulCore = new SoulCoreViewModel();
         Scroll = new ScrollViewModel(
             _scrollRulePresetTable, _scrollRuleVariantTable, _scrollRuleSeedResolver,
-            _scrollEnvironmentPresetTable);
+            _scrollEnvironmentPresetTable, _scrollEnemyCombinationTable);
 
         StartStopCommand = new RelayCommand(() => _ = StartStopAsync());
         OpenAffixIdTableCommand = new RelayCommand(OpenAffixIdTableInBrowser);
