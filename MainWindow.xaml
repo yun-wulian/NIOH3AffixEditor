@@ -359,6 +359,14 @@
 
                     <TextBlock Text="装备属性" FontSize="16" FontWeight="SemiBold" />
 
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="编辑类型：" VerticalAlignment="Center" Foreground="#666" />
+                        <RadioButton Content="装备" GroupName="NonScrollEditorMode"
+                                     IsChecked="{Binding IsWeaponModeSelected, Mode=TwoWay}" Margin="0,0,12,0" />
+                        <RadioButton Content="魂核" GroupName="NonScrollEditorMode"
+                                     IsChecked="{Binding IsSoulCoreModeSelected, Mode=TwoWay}" />
+                    </StackPanel>
+
                     <TextBlock Text="修改装备的基础属性。" Foreground="#666" Margin="0,4,0,0" />
 
                 </StackPanel>
@@ -503,6 +511,13 @@
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
                     <TextBlock Text="魂核属性" FontSize="16" FontWeight="SemiBold" />
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <TextBlock Text="编辑类型：" VerticalAlignment="Center" Foreground="#666" />
+                        <RadioButton Content="装备" GroupName="NonScrollEditorMode"
+                                     IsChecked="{Binding IsWeaponModeSelected, Mode=TwoWay}" Margin="0,0,12,0" />
+                        <RadioButton Content="魂核" GroupName="NonScrollEditorMode"
+                                     IsChecked="{Binding IsSoulCoreModeSelected, Mode=TwoWay}" />
+                    </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,10,0,0">
                     <Button Content="刷新属性" Command="{Binding RefreshSoulCoreCommand}" Padding="12,6" Margin="0,0,8,0" />

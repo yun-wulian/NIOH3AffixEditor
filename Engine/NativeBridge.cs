@@ -55,6 +55,11 @@ internal static partial class NativeBridge
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
     [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool SetNonScrollEquipmentType(int equipmentType);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsWeaponMode();
 
     // 装备基址

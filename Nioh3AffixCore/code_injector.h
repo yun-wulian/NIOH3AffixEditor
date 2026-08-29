@@ -33,6 +33,9 @@ public:
     // 获取捕获的装备基址
     QWORD GetEquipmentBase() const;
 
+    // 获取 Hook 实际命中的次数。即使游戏复用同一记录地址，计数也会递增。
+    QWORD GetCaptureCounter() const;
+
     // 是否已启用
     bool IsEnabled() const { return m_enabled; }
 
@@ -44,6 +47,7 @@ private:
     QWORD m_injectionPoint;
     QWORD m_allocatedMemory;
     QWORD m_equipmentVarAddr;
+    QWORD m_captureCounterAddr;
     bool m_enabled;
     HookType m_hookType;
 

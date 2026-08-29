@@ -22,6 +22,11 @@ static QWORD g_soulCoreTimestamp = 0;
 static QWORD g_lastWeaponBase = 0;
 static QWORD g_lastArmorBase = 0;
 static QWORD g_lastSoulCoreBase = 0;
+static QWORD g_lastWeaponCaptureCounter = 0;
+static QWORD g_lastArmorCaptureCounter = 0;
+static QWORD g_lastSoulCoreCaptureCounter = 0;
+// 武器与魂核的记录格式尚不能稳定自动区分；默认武器，并由 UI 选择魂核。
+static EquipmentType g_nonScrollEquipmentType = EQUIP_TYPE_WEAPON;
 
 static void SetLastError(const char* msg) {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
@@ -32,18 +37,28 @@ static void UpdateCaptureTimestamps() {
     QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
     QWORD armorBase = g_armorInjector.GetEquipmentBase();
     QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
+    QWORD weaponCaptureCounter = g_weaponInjector.GetCaptureCounter();
+    QWORD armorCaptureCounter = g_armorInjector.GetCaptureCounter();
+    QWORD soulCoreCaptureCounter = g_soulCoreInjector.GetCaptureCounter();
+    QWORD now = GetTickCount64();
 
-    if (weaponBase != g_lastWeaponBase && weaponBase != 0) {
+    if ((weaponBase != g_lastWeaponBase || weaponCaptureCounter != g_lastWeaponCaptureCounter)
+        && weaponBase != 0) {
         g_lastWeaponBase = weaponBase;
-        g_weaponTimestamp = GetTickCount64();
+        g_lastWeaponCaptureCounter = weaponCaptureCounter;
+        g_weaponTimestamp = now;
     }
-    if (armorBase != g_lastArmorBase && armorBase != 0) {
+    if ((armorBase != g_lastArmorBase || armorCaptureCounter != g_lastArmorCaptureCounter)
+        && armorBase != 0) {
         g_lastArmorBase = armorBase;
-        g_armorTimestamp = GetTickCount64();
+        g_lastArmorCaptureCounter = armorCaptureCounter;
+        g_armorTimestamp = now;
     }
-    if (soulCoreBase != g_lastSoulCoreBase && soulCoreBase != 0) {
+    if ((soulCoreBase != g_lastSoulCoreBase || soulCoreCaptureCounter != g_lastSoulCoreCaptureCounter)
+        && soulCoreBase != 0) {
         g_lastSoulCoreBase = soulCoreBase;
-        g_soulCoreTimestamp = GetTickCount64();
+        g_lastSoulCoreCaptureCounter = soulCoreCaptureCounter;
+        g_soulCoreTimestamp = now;
     }
 }
 
@@ -71,12 +86,13 @@ static QWORD GetActiveEquipmentBase() {
 }
 
 static EquipmentType GetCurrentType() {
-    // The soul-core hook also retains its last captured pointer after the UI has
-    // moved to a weapon or armor.  It must therefore only be used to identify
-    // the active record when that hook supplied the active base address.
-    QWORD activeBase = GetActiveEquipmentBase();
+    UpdateCaptureTimestamps();
+
     QWORD soulCoreBase = g_soulCoreInjector.GetEquipmentBase();
-    if (activeBase != 0 && activeBase == soulCoreBase) {
+    QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
+    QWORD armorBase = g_armorInjector.GetEquipmentBase();
+
+    if (soulCoreBase != 0) {
         BYTE recordType = 0;
         SIZE_T bytesRead = 0;
         if (ReadProcessMemory(
@@ -89,25 +105,13 @@ static EquipmentType GetCurrentType() {
             if (recordType == EquipmentLayout::SCROLL_RECORD_TYPE) {
                 return EQUIP_TYPE_SCROLL;
             }
-            if (recordType == EquipmentLayout::SOUL_CORE_RECORD_TYPE) {
-                return EQUIP_TYPE_SOUL_CORE;
-            }
+
         }
-
-        // This capture point is dedicated to soul-core / scroll records.  Keep
-        // it as the fallback for a record whose discriminator cannot be read.
-        return EQUIP_TYPE_SOUL_CORE;
     }
 
-    QWORD weaponBase = g_weaponInjector.GetEquipmentBase();
-    QWORD armorBase = g_armorInjector.GetEquipmentBase();
-    if (activeBase != 0 && activeBase == weaponBase) {
-        return EQUIP_TYPE_WEAPON;
-    }
-    if (activeBase != 0 && activeBase == armorBase) {
-        return EQUIP_TYPE_ARMOR;
-    }
-    return EQUIP_TYPE_UNKNOWN;
+    // Only scroll has a verified automatic discriminator.  Weapon/soul-core
+    // presentation and read/write behavior are selected explicitly by the UI.
+    return g_nonScrollEquipmentType;
 }
 
 extern "C" {
@@ -138,6 +142,10 @@ NIOH3AFFIXCORE_API bool __cdecl AttachProcess(DWORD processId) {
     g_lastWeaponBase = 0;
     g_lastArmorBase = 0;
     g_lastSoulCoreBase = 0;
+    g_lastWeaponCaptureCounter = 0;
+    g_lastArmorCaptureCounter = 0;
+    g_lastSoulCoreCaptureCounter = 0;
+    g_nonScrollEquipmentType = EQUIP_TYPE_WEAPON;
 
     g_lastError.clear();
     return true;
@@ -172,6 +180,10 @@ NIOH3AFFIXCORE_API void __cdecl DetachProcess() {
     g_lastWeaponBase = 0;
     g_lastArmorBase = 0;
     g_lastSoulCoreBase = 0;
+    g_lastWeaponCaptureCounter = 0;
+    g_lastArmorCaptureCounter = 0;
+    g_lastSoulCoreCaptureCounter = 0;
+    g_nonScrollEquipmentType = EQUIP_TYPE_WEAPON;
 
     g_lastError.clear();
 }
@@ -1125,6 +1137,18 @@ NIOH3AFFIXCORE_API bool __cdecl WriteScrollBasics(uint8_t quality, uint8_t chall
         SetLastError("Failed to write scroll challenge count");
         return false;
     }
+    g_lastError.clear();
+    return true;
+}
+
+NIOH3AFFIXCORE_API bool __cdecl SetNonScrollEquipmentType(int equipmentType) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (equipmentType != EQUIP_TYPE_WEAPON && equipmentType != EQUIP_TYPE_SOUL_CORE) {
+        SetLastError("Non-scroll equipment type must be weapon or soul core");
+        return false;
+    }
+
+    g_nonScrollEquipmentType = static_cast<EquipmentType>(equipmentType);
     g_lastError.clear();
     return true;
 }

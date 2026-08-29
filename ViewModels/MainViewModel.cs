@@ -41,6 +41,7 @@ public sealed class MainViewModel : ObservableObject
     private bool _isEquipmentEditorVisible = true;
     private bool _isSoulCoreEditorVisible;
     private bool _isScrollEditorVisible;
+    private bool _isSoulCoreModeSelected;
     private string _updateHintText = "";
     private string _updateAnnouncementText = "";
     private bool _isUpdateAnnouncementVisible;
@@ -149,6 +150,30 @@ public sealed class MainViewModel : ObservableObject
     {
         get => _isScrollEditorVisible;
         private set => SetProperty(ref _isScrollEditorVisible, value);
+    }
+
+    public bool IsWeaponModeSelected
+    {
+        get => !_isSoulCoreModeSelected;
+        set
+        {
+            if (value)
+            {
+                SetNonScrollEditorMode(false);
+            }
+        }
+    }
+
+    public bool IsSoulCoreModeSelected
+    {
+        get => _isSoulCoreModeSelected;
+        set
+        {
+            if (value)
+            {
+                SetNonScrollEditorMode(true);
+            }
+        }
     }
 
     public int CurrentEquipmentType
@@ -376,6 +401,7 @@ public sealed class MainViewModel : ObservableObject
             {
                 await _engine.EnableCaptureAsync(cts.Token);
             }
+            ApplyNonScrollEditorMode();
 #if TEST_BUILD
             AppendTestLog("内存捕获已启用。\n");
 #endif
@@ -537,37 +563,44 @@ public sealed class MainViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(CurrentEquipmentType));
-        switch (nativeEngine.CurrentEquipmentType)
+        if (nativeEngine.CurrentEquipmentType == 4)
         {
-            case 3:
-                CurrentTargetText = "当前目标：魂核";
-                IsEquipmentEditorVisible = false;
-                IsSoulCoreEditorVisible = true;
-                IsScrollEditorVisible = false;
-                break;
-            case 4:
-                CurrentTargetText = "当前目标：绘卷";
-                IsEquipmentEditorVisible = false;
-                IsSoulCoreEditorVisible = false;
-                IsScrollEditorVisible = true;
-                break;
-            case 2:
-                CurrentTargetText = "当前目标：防具";
-                IsEquipmentEditorVisible = true;
-                IsSoulCoreEditorVisible = false;
-                IsScrollEditorVisible = false;
-                break;
-            case 1:
-                CurrentTargetText = "当前目标：武器";
-                IsEquipmentEditorVisible = true;
-                IsSoulCoreEditorVisible = false;
-                IsScrollEditorVisible = false;
-                break;
-            default:
-                CurrentTargetText = "当前目标：未捕获";
-                IsEquipmentEditorVisible = true;
-                IsSoulCoreEditorVisible = false;
-                break;
+            CurrentTargetText = "当前目标：绘卷";
+            IsEquipmentEditorVisible = false;
+            IsSoulCoreEditorVisible = false;
+            IsScrollEditorVisible = true;
+            return;
+        }
+
+        IsScrollEditorVisible = false;
+        IsSoulCoreEditorVisible = IsSoulCoreModeSelected;
+        IsEquipmentEditorVisible = !IsSoulCoreModeSelected;
+        CurrentTargetText = IsSoulCoreModeSelected ? "当前目标：魂核（手动）" : "当前目标：装备（手动）";
+    }
+
+    private void SetNonScrollEditorMode(bool soulCoreMode)
+    {
+        if (_isSoulCoreModeSelected == soulCoreMode)
+        {
+            return;
+        }
+
+        _isSoulCoreModeSelected = soulCoreMode;
+        OnPropertyChanged(nameof(IsWeaponModeSelected));
+        OnPropertyChanged(nameof(IsSoulCoreModeSelected));
+        ApplyNonScrollEditorMode();
+        UpdateCurrentTarget();
+        if (_engine.IsAttached && !IsScrollEditorVisible)
+        {
+            _ = RefreshAllAsync();
+        }
+    }
+
+    private void ApplyNonScrollEditorMode()
+    {
+        if (_engine is NativeAffixEngine nativeEngine && nativeEngine.IsAttached)
+        {
+            nativeEngine.SetNonScrollEquipmentType(IsSoulCoreModeSelected ? 3 : 1);
         }
     }
 

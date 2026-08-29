@@ -31,6 +31,16 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
     /// </summary>
     public int CurrentEquipmentType => NativeBridge.GetCurrentEquipmentType();
 
+    public void SetNonScrollEquipmentType(int equipmentType)
+    {
+        ThrowIfDisposed();
+        if (!NativeBridge.SetNonScrollEquipmentType(equipmentType))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to select equipment editor mode: {error}");
+        }
+    }
+
     private const int AffixSlotCount = 7;
 
     // 调试属性 - 分别获取武器和装备的Hook状态和基址

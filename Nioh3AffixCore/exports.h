@@ -33,6 +33,8 @@ extern "C" {
 
     // 装备类型查询
     NIOH3AFFIXCORE_API int __cdecl GetCurrentEquipmentType();
+    // 非绘卷目标由 UI 手动指定：1=武器，3=魂核。
+    NIOH3AFFIXCORE_API bool __cdecl SetNonScrollEquipmentType(int equipmentType);
     NIOH3AFFIXCORE_API bool __cdecl IsWeaponMode();
 
     // 装备基址

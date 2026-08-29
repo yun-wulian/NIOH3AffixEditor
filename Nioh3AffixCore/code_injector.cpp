@@ -6,6 +6,7 @@ CodeInjector::CodeInjector()
     , m_injectionPoint(0)
     , m_allocatedMemory(0)
     , m_equipmentVarAddr(0)
+    , m_captureCounterAddr(0)
     , m_enabled(false)
     , m_hookType(HookType::Weapon)
     , m_originalBytesCount(0)
@@ -91,11 +92,13 @@ bool CodeInjector::Initialize(HANDLE process, QWORD injectionPoint, HookType hoo
 
     // 装备基址变量地址 (在分配内存的末尾)
     m_equipmentVarAddr = m_allocatedMemory + 0x100;
+    m_captureCounterAddr = m_allocatedMemory + 0x108;
 
-    // 初始化装备基址变量为 0
+    // 初始化装备基址变量和命中计数器为 0
     QWORD zero = 0;
     SIZE_T bytesWritten;
     WriteProcessMemory(process, (LPVOID)m_equipmentVarAddr, &zero, sizeof(zero), &bytesWritten);
+    WriteProcessMemory(process, (LPVOID)m_captureCounterAddr, &zero, sizeof(zero), &bytesWritten);
 
     return true;
 }
@@ -123,6 +126,10 @@ int CodeInjector::GenerateWeaponHookCode(BYTE* buffer, QWORD returnAddr) {
 
     int offset = 0;
 
+    // Preserve rax and flags: the displaced instructions do not change either.
+    buffer[offset++] = 0x50; // push rax
+    buffer[offset++] = 0x9C; // pushfq
+
     // mov rax, m_equipmentVarAddr
     buffer[offset++] = 0x48;
     buffer[offset++] = 0xB8;
@@ -133,6 +140,18 @@ int CodeInjector::GenerateWeaponHookCode(BYTE* buffer, QWORD returnAddr) {
     buffer[offset++] = 0x4C;
     buffer[offset++] = 0x89;
     buffer[offset++] = 0x30;
+
+    // mov rax, m_captureCounterAddr; inc qword ptr [rax]
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xB8;
+    memcpy(&buffer[offset], &m_captureCounterAddr, 8);
+    offset += 8;
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xFF;
+    buffer[offset++] = 0x00;
+
+    buffer[offset++] = 0x9D; // popfq
+    buffer[offset++] = 0x58; // pop rax
 
     // mov rdx, r14 (原始指令)
     buffer[offset++] = 0x49;
@@ -162,6 +181,7 @@ int CodeInjector::GenerateSoulCoreHookCode(BYTE* buffer, QWORD returnAddr) {
 
     // Preserve rax because the original instruction does not modify it.
     buffer[offset++] = 0x50; // push rax
+    buffer[offset++] = 0x9C; // pushfq
 
     // mov rax, m_equipmentVarAddr
     buffer[offset++] = 0x48;
@@ -174,6 +194,16 @@ int CodeInjector::GenerateSoulCoreHookCode(BYTE* buffer, QWORD returnAddr) {
     buffer[offset++] = 0x89;
     buffer[offset++] = 0x00;
 
+    // mov rax, m_captureCounterAddr; inc qword ptr [rax]
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xB8;
+    memcpy(&buffer[offset], &m_captureCounterAddr, 8);
+    offset += 8;
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xFF;
+    buffer[offset++] = 0x00;
+
+    buffer[offset++] = 0x9D; // popfq
     buffer[offset++] = 0x58; // pop rax
 
     // mov [rdi+000001B0], r8 (original instruction)
@@ -216,6 +246,10 @@ int CodeInjector::GenerateArmorHookCode(BYTE* buffer, QWORD returnAddr) {
 
     int offset = 0;
 
+    // Preserve rax and flags: the displaced instruction does not change either.
+    buffer[offset++] = 0x50; // push rax
+    buffer[offset++] = 0x9C; // pushfq
+
     // mov rax, m_equipmentVarAddr
     buffer[offset++] = 0x48;
     buffer[offset++] = 0xB8;
@@ -226,6 +260,18 @@ int CodeInjector::GenerateArmorHookCode(BYTE* buffer, QWORD returnAddr) {
     buffer[offset++] = 0x48;
     buffer[offset++] = 0x89;
     buffer[offset++] = 0x18;
+
+    // mov rax, m_captureCounterAddr; inc qword ptr [rax]
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xB8;
+    memcpy(&buffer[offset], &m_captureCounterAddr, 8);
+    offset += 8;
+    buffer[offset++] = 0x48;
+    buffer[offset++] = 0xFF;
+    buffer[offset++] = 0x00;
+
+    buffer[offset++] = 0x9D; // popfq
+    buffer[offset++] = 0x58; // pop rax
 
     // lea rcx,[r12+00000148] (原始指令)
     buffer[offset++] = 0x49;
@@ -357,6 +403,20 @@ QWORD CodeInjector::GetEquipmentBase() const {
     return 0;
 }
 
+QWORD CodeInjector::GetCaptureCounter() const {
+    if (!m_enabled || m_captureCounterAddr == 0) {
+        return 0;
+    }
+
+    QWORD value = 0;
+    SIZE_T bytesRead;
+    if (ReadProcessMemory(m_process, (LPCVOID)m_captureCounterAddr, &value, sizeof(value), &bytesRead)
+        && bytesRead == sizeof(value)) {
+        return value;
+    }
+    return 0;
+}
+
 void CodeInjector::Cleanup() {
     if (m_enabled) {
         Disable();
@@ -368,6 +428,7 @@ void CodeInjector::Cleanup() {
     }
 
     m_equipmentVarAddr = 0;
+    m_captureCounterAddr = 0;
     m_process = nullptr;
     m_injectionPoint = 0;
 }
