@@ -70,6 +70,20 @@ var seedResolver = ScrollRuleSeedResolver.LoadDefault();
 Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not load");
 var environmentPresets = ScrollEnvironmentPresetTable.LoadDefault();
 Require(environmentPresets.Options.Count == 13, "Scroll environment presets did not load");
+var enemyCombinations = ScrollEnemyCombinationTable.LoadDefault();
+Require(enemyCombinations.Count == 137022, "Complete enemy-combination catalog did not load");
+var yanagiOptions = enemyCombinations.Search("柳生宗矩 小海坊主 古笼火");
+var yanagiOption = yanagiOptions.Single();
+Require(enemyCombinations.TryResolve(yanagiOption, out var yanagiCombination),
+    "Search result did not resolve to an enemy combination");
+var enemyCombinationVm = new ScrollViewModel(
+    scrollPresets, scrollVariants, seedResolver, environmentPresets, enemyCombinations);
+enemyCombinationVm.SetFromData(knownScroll);
+enemyCombinationVm.EnemyCombinationText = "柳生宗矩 小海坊主 古笼火";
+enemyCombinationVm.SelectedEnemyCombinationOption = yanagiOption;
+Require(enemyCombinationVm.TryToData(out var enemyCombinationScroll, out scrollError)
+    && enemyCombinationScroll.TerrainCode == yanagiCombination.Seed,
+    scrollError ?? "Selected enemy combination did not apply its representative seed");
 var enemySeedDecoder = ScrollEnemySeedDecoder.LoadDefault();
 Require(enemySeedDecoder.TryDecodeDisplayedNameHashes(0x0971DC44, 3, out var displayedEnemies)
     && displayedEnemies.SequenceEqual(new uint[] { 0x0066E9DE, 0x004852EA, 0x00486512 }),
