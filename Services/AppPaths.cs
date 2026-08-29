@@ -31,4 +31,7 @@ public static class AppPaths
 
     public static string GetScrollEnvironmentPresetTablePath()
         => System.IO.Path.Combine(GetAppDataDir(), "scroll_environment_presets.csv");
+
+    public static string GetScrollEnemyCombinationTablePath()
+        => System.IO.Path.Combine(GetAppDataDir(), "scroll_enemy_combinations.csv");
 }
