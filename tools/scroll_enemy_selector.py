@@ -1,4 +1,4 @@
-"""Offline reproduction of the group-1 scroll enemy selector.
+"""Offline reproduction of all three scroll enemy-selector branches.
 
 The implementation follows Nioh3.exe+0x1029440 and its budget helper at
 Nioh3.exe+0x1026FD0.  Its input tables are ordinary archive_03 entries:
@@ -9,6 +9,9 @@ Nioh3.exe+0x1026FD0.  Its input tables are ordinary archive_03 entries:
 * 970: character records used by the candidate eligibility check
 
 No game process access is required.
+
+Group 0 uses the configured 20 percent alternate Boss-pool threshold captured
+from runtime setting 0xCEFC.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 DEFAULT_ARCHIVE_DIR = Path(r"D:\SteamLibrary\steamapps\common\Nioh3\archive")
 LCG_MULTIPLIER = 0x10DCD
 SEED_MASK = 0x0FFFFFFF
+GROUP_ZERO_ALTERNATE_POOL_THRESHOLD = 2000
 
 
 def f32(value: float) -> float:
@@ -121,7 +125,6 @@ class EnemySelection:
             if candidate.enemy_id not in result:
                 result.append(candidate.enemy_id)
         return tuple(result)
-
 
 def records(data: bytes, stride: int) -> list[bytes]:
     if len(data) < 8 or (len(data) - 8) % stride:
@@ -268,18 +271,21 @@ def fill_budget(
     generic: Sequence[EnemyCandidate],
 ) -> None:
     local_state = min(int(f32(global_random.next_float() * 65536.0)), 65535)
+    prefer_largest_count = 1 if prefer_largest else 0
     zero = f32(0.0)
     while budget > zero:
         eligible = [candidate for candidate in candidates if candidate.cost <= budget]
         if not eligible:
             break
         local_state = (local_state * LCG_MULTIPLIER + 1) & 0xFFFFFFFF
-        if prefer_largest:
+        if prefer_largest_count == 1:
             largest = max(candidate.cost for candidate in eligible)
             eligible = [candidate for candidate in eligible if candidate.cost == largest]
         chosen = eligible[(local_state >> 16) % len(eligible)]
         selected.append(chosen)
         budget = f32(budget - chosen.cost)
+        if prefer_largest_count > 0:
+            prefer_largest_count -= 1
 
     if related_count <= 0:
         return
@@ -302,6 +308,30 @@ def fill_budget(
         selected.append(related[index % len(related)])
 
 
+def fill_group_zero_budget(
+    global_random: GameRandom,
+    candidates: Sequence[EnemyCandidate],
+    budget: float,
+) -> list[EnemyCandidate]:
+    local_state = min(int(f32(global_random.next_float() * 65536.0)), 65535)
+    selected: list[EnemyCandidate] = []
+    prefer_largest = True
+    zero = f32(0.0)
+    while budget > zero:
+        eligible = [candidate for candidate in candidates if candidate.cost <= budget]
+        if not eligible:
+            break
+        local_state = (local_state * LCG_MULTIPLIER + 1) & 0xFFFFFFFF
+        if prefer_largest:
+            largest = max(candidate.cost for candidate in eligible)
+            eligible = [candidate for candidate in eligible if candidate.cost == largest]
+            prefer_largest = False
+        chosen = eligible[(local_state >> 16) % len(eligible)]
+        selected.append(chosen)
+        budget = f32(budget - chosen.cost)
+    return selected
+
+
 def select_enemy_decisions(
     seed: int,
     category: int,
@@ -311,9 +341,10 @@ def select_enemy_decisions(
     a88: bytes,
 ) -> EnemySelection:
     low, high = decode_environment_records(seed, a98, a88)
-    if low[0x29] != 1:
+    environment_group = low[0x29]
+    if environment_group not in (0, 1, 2):
         raise NotImplementedError(
-            f"environment group {low[0x29]} is not implemented yet"
+            f"environment group {environment_group} is not implemented yet"
         )
     eligible = eligible_candidates(candidates, character_classes, category, high)
     bosses = [candidate for candidate in eligible if candidate.kind == 5]
@@ -328,32 +359,64 @@ def select_enemy_decisions(
     groups: list[list[EnemyCandidate]] = []
     anchors: list[EnemyCandidate] = []
 
-    for stage in range(stage_count - 1, -1, -1):
+    if environment_group == 0:
+        primary = [candidate for candidate in eligible if candidate.kind == 5]
+        alternate = [candidate for candidate in eligible if candidate.kind == 4]
+        for stage in range(stage_count - 1, -1, -1):
+            if stage == stage_count - 1:
+                pool = primary
+            elif not primary:
+                pool = alternate
+            else:
+                roll = min(int(f32(random.next_float() * 10000.0)), 9999)
+                pool = alternate if roll < GROUP_ZERO_ALTERNATE_POOL_THRESHOLD else primary
+            selected = fill_group_zero_budget(
+                random, pool, f32(budgets[stage])
+            )
+            groups.append(selected)
+            for chosen in selected:
+                if chosen in pool:
+                    pool.remove(chosen)
+                if chosen.relation_group:
+                    primary = [
+                        candidate for candidate in primary
+                        if candidate.relation_group != chosen.relation_group
+                    ]
+                    alternate = [
+                        candidate for candidate in alternate
+                        if candidate.relation_group != chosen.relation_group
+                    ]
+        return EnemySelection(
+            tuple(tuple(group) for group in groups),
+            (),
+        )
+
+    stages = (
+        range(stage_count - 1, -1, -1)
+        if environment_group == 1
+        else range(stage_count)
+    )
+    for stage in stages:
         budget = f32(budgets[stage])
         selected: list[EnemyCandidate] = []
         working = list(generic)
-        first = stage == stage_count - 1
+        first = environment_group == 1 and stage == stage_count - 1
 
-        if not first:
+        if environment_group == 2 or not first:
             forced = random_affordable(random, type_13, budget)
             if forced is not None:
                 selected.append(forced)
                 budget = f32(budget - forced.cost)
 
+            # The second draw is a replacement anchor. Every kind-0/2 slot in
+            # the working pool is replaced by this exact candidate, preserving
+            # the original slot count as its selection weight. The anchor is
+            # neither emitted directly nor charged to the budget.
             anchor = random_affordable(random, type_02, budget)
             if anchor is not None:
-                anchors.append(anchor)
-                budget = f32(budget - anchor.cost)
-                if anchor.relation_group:
-                    related = [
-                        candidate for candidate in generic
-                        if candidate is not anchor
-                        and candidate.relation_group == anchor.relation_group
-                    ]
-                    if related:
-                        for index, candidate in enumerate(working):
-                            if candidate.kind in (0, 2):
-                                working[index] = related[index % len(related)]
+                for index, candidate in enumerate(working):
+                    if candidate.kind in (0, 2):
+                        working[index] = anchor
 
         related_count = low[0x2A + stage]
         fill_budget(
