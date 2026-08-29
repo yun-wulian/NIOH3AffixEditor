@@ -26,7 +26,7 @@ class ScrollRulePresetCompilerTests(unittest.TestCase):
             count, matched = compiler.build(
                 ROOT / "data" / "scroll_rule_presets.json", csv_out, audit_out, captures
             )
-            self.assertEqual(6, count)
+            self.assertEqual(7, count)
             self.assertGreaterEqual(matched, 0)
             csv_text = csv_out.read_text(encoding="utf-8")
             self.assertIn("0x0238,0x0238,0x132E29AA,0x0F800084,0x00004BAD,0x0971DC44", csv_text)
@@ -36,8 +36,8 @@ class ScrollRulePresetCompilerTests(unittest.TestCase):
                 "Committed editor CSV is stale; rebuild it from the source manifest",
             )
             audit = json.loads(audit_out.read_text(encoding="utf-8"))
-            self.assertEqual(6, audit["preset_count"])
-            self.assertEqual(6, len({row["key"] for row in audit["presets"]}))
+            self.assertEqual(7, audit["preset_count"])
+            self.assertEqual(7, len({row["key"] for row in audit["presets"]}))
             target = next(row for row in audit["presets"] if row["name"] == "目标绘卷·波动符")
             self.assertEqual([0x441D, 0x6788, 0x563E], [rule["selection_key"] for rule in target["rules"]])
 

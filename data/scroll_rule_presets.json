@@ -73,18 +73,35 @@
       "name": "九头龙",
       "header": {
         "preset_id": "0x01BC",
-        "preset_copy_id": "0x01BC",
+        "preset_copy_id": "0x024B",
         "parameter_code": "0x17F7F5EC",
         "flags": "0x0D800080",
         "mission_variant": "0x00004476",
         "terrain_code": "0x0785446C"
       },
       "rules": [
-        { "rule_id": null, "display": "九头龙的恩宠 +30%" },
+        { "selection_key": "0x2141", "rule_id": "0x1A52", "display": "九头龙的恩宠 +30%" },
         { "selection_key": "0x0000", "rule_id": "0x0000", "display": "无" },
         { "selection_key": "0x0000", "rule_id": "0x0000", "display": "无" }
       ],
-      "verification": { "status": "legacy_verified", "note": "规则 1 尚未关联运行时 Rule ID" }
+      "verification": { "status": "capture_verified", "note": "目标对象、Selection Key 与完整头部均已验证" }
+    },
+    {
+      "name": "斥风符·一难横行（手甲钩）",
+      "header": {
+        "preset_id": "0x01C6",
+        "preset_copy_id": "0x01C6",
+        "parameter_code": "0x132E29AA",
+        "flags": "0x0F800080",
+        "mission_variant": "0x000044DE",
+        "terrain_code": "0x02C4F15C"
+      },
+      "rules": [
+        { "selection_key": "0x634C", "rule_id": "0x0525", "display": "自动发动（斥风符）60秒" },
+        { "selection_key": "0xF03E", "rule_id": "0x0ABC", "display": "一难横行（手甲钩）+50%" },
+        { "selection_key": "0x0000", "rule_id": "0x0000", "display": "无" }
+      ],
+      "verification": { "status": "capture_verified", "note": "参数化目标、Selection Key 与完整头部均已验证" }
     },
     {
       "name": "从雷符·威猛·金钱",
