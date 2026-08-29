@@ -7,6 +7,7 @@ namespace Nioh3AffixEditor.ViewModels;
 public sealed class ScrollViewModel : ObservableObject
 {
     private const string NoRuleOption = "（无）";
+    private const string DefaultEnvironmentOption = "默认规则基底（环境随种子生成）";
     private const ushort CustomPresetId = 0x01C6;
     private const uint CustomParameterCode = 0x132E29AA;
     private const uint CustomFlags = 0x0F800080;
@@ -14,6 +15,7 @@ public sealed class ScrollViewModel : ObservableObject
     private readonly ScrollRulePresetTable _presetTable;
     private readonly ScrollRuleVariantTable _variantTable;
     private readonly ScrollRuleSeedResolver? _seedResolver;
+    private readonly ScrollEnvironmentPresetTable _environmentTable;
     private readonly List<string> _allPresetOptions;
     private string _qualityText = "";
     private string _challengeCountText = "";
@@ -33,6 +35,7 @@ public sealed class ScrollViewModel : ObservableObject
     private string? _selectedCustomRule1;
     private string? _selectedCustomRule2 = NoRuleOption;
     private string? _selectedCustomRule3 = NoRuleOption;
+    private string? _selectedCustomEnvironment = DefaultEnvironmentOption;
     private string _customRuleStatusText = "选择具体规则后，应用时会离线搜索对应的地形种子。";
     private ScrollData? _lastCustomData;
     private string[] _lastCustomDisplays = Array.Empty<string>();
@@ -42,14 +45,18 @@ public sealed class ScrollViewModel : ObservableObject
     public ScrollViewModel(
         ScrollRulePresetTable presetTable,
         ScrollRuleVariantTable? variantTable = null,
-        ScrollRuleSeedResolver? seedResolver = null)
+        ScrollRuleSeedResolver? seedResolver = null,
+        ScrollEnvironmentPresetTable? environmentTable = null)
     {
         _presetTable = presetTable ?? throw new ArgumentNullException(nameof(presetTable));
         _variantTable = variantTable ?? ScrollRuleVariantTable.Empty();
         _seedResolver = seedResolver;
+        _environmentTable = environmentTable ?? ScrollEnvironmentPresetTable.Empty();
         _allPresetOptions = presetTable.Options.ToList();
         _filteredRulePresetOptions = _allPresetOptions;
         CustomRuleOptions = new[] { NoRuleOption }.Concat(_variantTable.Options).ToList();
+        CustomEnvironmentOptions = new[] { DefaultEnvironmentOption }
+            .Concat(_environmentTable.Options).ToList();
     }
 
     public string QualityText { get => _qualityText; set => SetProperty(ref _qualityText, value); }
@@ -116,6 +123,7 @@ public sealed class ScrollViewModel : ObservableObject
     public string MissionVariantText { get => _missionVariantText; private set => SetProperty(ref _missionVariantText, value); }
     public string TerrainCodeText { get => _terrainCodeText; private set => SetProperty(ref _terrainCodeText, value); }
     public IReadOnlyList<string> CustomRuleOptions { get; }
+    public IReadOnlyList<string> CustomEnvironmentOptions { get; }
     public bool HasCustomRuleOptions => CustomRuleOptions.Count > 1 && _seedResolver is not null;
     public bool UseCustomRules
     {
@@ -131,6 +139,17 @@ public sealed class ScrollViewModel : ObservableObject
     public string? SelectedCustomRule1 { get => _selectedCustomRule1; set => SetProperty(ref _selectedCustomRule1, value); }
     public string? SelectedCustomRule2 { get => _selectedCustomRule2; set => SetProperty(ref _selectedCustomRule2, value); }
     public string? SelectedCustomRule3 { get => _selectedCustomRule3; set => SetProperty(ref _selectedCustomRule3, value); }
+    public string? SelectedCustomEnvironment
+    {
+        get => _selectedCustomEnvironment;
+        set
+        {
+            if (!SetProperty(ref _selectedCustomEnvironment, value) || !UseCustomRules) return;
+            CustomRuleStatusText = value == DefaultEnvironmentOption
+                ? "使用已验证的默认任务基底；环境由最终规则种子生成。"
+                : $"使用敌人组合基底：{value}。关联地形仍会随最终规则种子变化。";
+        }
+    }
     public string CustomRuleStatusText { get => _customRuleStatusText; private set => SetProperty(ref _customRuleStatusText, value); }
 
     public bool TryToData(out ScrollData data, out string? error)
@@ -179,20 +198,39 @@ public sealed class ScrollViewModel : ObservableObject
                 keys.Add(variant.SelectionKey);
                 displays.Add(variant.Display);
             }
-            if (!_seedResolver.TryResolve(keys, out var terrainSeed, out error)) return false;
+            var presetId = CustomPresetId;
+            var presetCopyId = CustomPresetId;
+            var parameterCode = CustomParameterCode;
+            var flags = CustomFlags;
+            var missionVariant = CustomMissionVariant;
+            ScrollEnvironmentPreset? environment = null;
+            if (_environmentTable.TryResolve(SelectedCustomEnvironment, out var selectedEnvironment))
+            {
+                environment = selectedEnvironment;
+                presetId = environment.PresetId;
+                presetCopyId = environment.PresetCopyId;
+                parameterCode = environment.ParameterCode;
+                flags = environment.Flags;
+                missionVariant = environment.MissionVariant;
+            }
+            var exclusions = environment?.ExcludedSelectionKeys ?? Array.Empty<ushort>();
+            if (!_seedResolver.TryResolve(keys, exclusions, out var terrainSeed, out error))
+                return false;
 
-            data = new ScrollData(quality, challengeCount, CustomPresetId, CustomPresetId,
-                CustomParameterCode, CustomFlags, CustomMissionVariant, terrainSeed);
+            data = new ScrollData(quality, challengeCount, presetId, presetCopyId,
+                parameterCode, flags, missionVariant, terrainSeed);
             _lastCustomData = data;
             _lastCustomDisplays = displays.ToArray();
             Rule1Text = displays.ElementAtOrDefault(0) ?? "无";
             Rule2Text = displays.ElementAtOrDefault(1) ?? "无";
             Rule3Text = displays.ElementAtOrDefault(2) ?? "无";
-            ParameterCodeText = $"0x{CustomParameterCode:X8}";
-            FlagsText = $"0x{CustomFlags:X8}";
-            MissionVariantText = $"0x{CustomMissionVariant:X8}";
+            ParameterCodeText = $"0x{parameterCode:X8}";
+            FlagsText = $"0x{flags:X8}";
+            MissionVariantText = $"0x{missionVariant:X8}";
             TerrainCodeText = $"0x{terrainSeed:X8}";
-            CustomRuleStatusText = $"已解析地形种子 0x{terrainSeed:X8}。";
+            CustomRuleStatusText = environment is not null
+                ? $"已解析种子 0x{terrainSeed:X8}；敌人组合基底：{environment.Enemies}。"
+                : $"已解析地形种子 0x{terrainSeed:X8}。";
             return true;
         }
 

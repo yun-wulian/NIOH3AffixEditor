@@ -68,6 +68,15 @@ Require(scrollVariants.TryResolve("一难横行（手甲钩）+50% | 点数 -2",
     && ichinanVariant.SelectionKey == 0xF03E, "Ichinan target did not resolve");
 var seedResolver = ScrollRuleSeedResolver.LoadDefault();
 Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not load");
+var environmentPresets = ScrollEnvironmentPresetTable.LoadDefault();
+Require(environmentPresets.Options.Count == 13, "Scroll environment presets did not load");
+var yanagiEnvironment = environmentPresets.Presets.Single(
+    preset => preset.Enemies == "柳生宗矩／小海坊主／古笼火");
+Require(seedResolver.Matches(
+        yanagiEnvironment.SourceSeed,
+        new ushort[] { 0xA47F, 0x7878, 0x4839 },
+        yanagiEnvironment.ExcludedSelectionKeys),
+    "Captured environment exclusions did not reproduce its original rules");
 Require(seedResolver.Matches(0x0785446C, new ushort[] { 0x2141 }),
     "Known preferred-drop seed did not reproduce the game result");
 Require(seedResolver.TryResolve(new ushort[] { 0x2141 }, out var preferredDropSeed, out var seedError)
@@ -79,21 +88,23 @@ Require(seedResolver.TryResolve(new ushort[] { 0x634C, 0xF03E }, out var resolve
     seedError ?? "Automatic/Ichinan seed search failed");
 Require(seedResolver.Matches(resolvedTerrainSeed, new ushort[] { 0x634C, 0xF03E }),
     "Resolved terrain seed did not reproduce the requested rules");
-var customScrollVm = new ScrollViewModel(scrollPresets, scrollVariants, seedResolver);
+var customScrollVm = new ScrollViewModel(
+    scrollPresets, scrollVariants, seedResolver, environmentPresets);
 customScrollVm.SetFromData(knownScroll);
 customScrollVm.UseCustomRules = true;
 customScrollVm.SelectedCustomRule1 = automaticVariant.Display;
 customScrollVm.SelectedCustomRule2 = ichinanVariant.Display;
 customScrollVm.SelectedCustomRule3 = "（无）";
+customScrollVm.SelectedCustomEnvironment = yanagiEnvironment.DisplayName;
 Require(customScrollVm.TryToData(out var customScroll, out scrollError),
     scrollError ?? "Custom scroll rules did not build");
-Require(customScroll.RulePresetId == 0x01C6
-    && customScroll.RulePresetCopyId == 0x01C6
+Require(customScroll.RulePresetId == 0x0238
+    && customScroll.RulePresetCopyId == 0x0238
     && customScroll.RuleParameterCode == 0x132E29AA
-    && customScroll.RuleFlags == 0x0F800080
-    && customScroll.MissionVariant == 0x000044DE
+    && customScroll.RuleFlags == 0x0F800084
+    && customScroll.MissionVariant == 0x00004BAD
     && seedResolver.Matches(customScroll.TerrainCode, new ushort[] { 0x634C, 0xF03E }),
-    "Custom scroll header did not use the verified neutral base and resolved terrain seed");
+    "Custom scroll header did not use the selected environment base and resolved terrain seed");
 customScrollVm.SetFromData(customScroll);
 Require(customScrollVm.UseCustomRules
     && customScrollVm.Rule1Text == automaticVariant.Display

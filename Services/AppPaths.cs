@@ -28,4 +28,7 @@ public static class AppPaths
 
     public static string GetScrollRuleCandidateTablePath()
         => System.IO.Path.Combine(GetAppDataDir(), "scroll_rule_candidates.csv");
+
+    public static string GetScrollEnvironmentPresetTablePath()
+        => System.IO.Path.Combine(GetAppDataDir(), "scroll_environment_presets.csv");
 }

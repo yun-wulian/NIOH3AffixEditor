@@ -569,6 +569,10 @@
                               IsEnabled="{Binding HasCustomRuleOptions}"
                               Margin="0,0,0,6" />
                     <StackPanel IsEnabled="{Binding UseCustomRules}">
+                        <TextBlock Text="敌人组合基底" Foreground="#666" Margin="0,0,0,2" />
+                        <ComboBox ItemsSource="{Binding CustomEnvironmentOptions}"
+                                  SelectedItem="{Binding SelectedCustomEnvironment, Mode=TwoWay}"
+                                  IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
                         <TextBlock Text="自定义规则 1" Foreground="#666" Margin="0,0,0,2" />
                         <ComboBox ItemsSource="{Binding CustomRuleOptions}"
                                   SelectedItem="{Binding SelectedCustomRule1, Mode=TwoWay}"

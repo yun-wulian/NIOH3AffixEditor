@@ -22,6 +22,7 @@ SETUP_RVA = 0x111498C
 LOCALIZE_RVA = 0x3B55E4
 PRESET_LOOKUP_RVA = 0x5702E0
 TERRAIN_DECODE_RVA = 0x20DD460
+RULE_SELECTOR_RVA = 0x1028880
 DEFAULT_ARCHIVE_DIR = Path(r"D:\SteamLibrary\steamapps\common\Nioh3\archive")
 
 JS = r"""
@@ -31,6 +32,7 @@ const setup = mod.base.add(%d);
 const localize = mod.base.add(%d);
 const presetLookup = mod.base.add(%d);
 const terrainDecode = mod.base.add(%d);
+const ruleSelector = mod.base.add(%d);
 let active = false;
 let sequence = 0;
 let scroll = ptr(0);
@@ -96,6 +98,8 @@ Interceptor.attach(terrainDecode, {
     this.capture = active;
     if (!this.capture) return;
     this.seed = this.context.r8.toUInt32();
+    this.output = ptr(0);
+    try { this.output = this.context.rsp.add(0x28).readPointer(); } catch (_) {}
     this.category = this.context.rcx.toUInt32() & 0xff;
     this.scrollType = this.context.rdx.toUInt32() & 0xff;
     this.output = ptr(0);
@@ -107,6 +111,39 @@ Interceptor.attach(terrainDecode, {
           seed: this.seed, seed_hex: hex(this.seed, 8), category: this.category,
           scroll_type: this.scrollType,
           decoded: this.output.isNull() ? [] : bytes(this.output, 0x28)});
+  }
+});
+
+Interceptor.attach(ruleSelector, {
+  onEnter() {
+    this.capture = active;
+    if (!this.capture) return;
+    this.seed = this.context.r8.toUInt32();
+    const excluded = [];
+    try {
+      const begin = this.context.r9.readPointer();
+      const end = this.context.r9.add(Process.pointerSize).readPointer();
+      const byteLength = end.sub(begin).toInt32();
+      if (byteLength >= 0 && byteLength <= 0x1000 && (byteLength & 1) === 0) {
+        for (let offset = 0; offset < byteLength; offset += 2)
+          excluded.push(begin.add(offset).readU16());
+      }
+    } catch (_) {}
+    send({kind: 'environment_rule_exclusions', sequence: sequence,
+          seed: this.seed, seed_hex: hex(this.seed, 8),
+          excluded_selection_keys: excluded,
+          excluded_selection_keys_hex: excluded.map(value => hex(value, 4))});
+  },
+  onLeave() {
+    if (!this.capture) return;
+    const selected = [];
+    if (!this.output.isNull()) {
+      for (let index = 0; index < 3; index++) selected.push(u16(this.output, index * 2));
+    }
+    send({kind: 'environment_rule_selection', sequence: sequence,
+          seed: this.seed, seed_hex: hex(this.seed, 8),
+          selected_selection_keys: selected,
+          selected_selection_keys_hex: selected.map(value => hex(value, 4))});
   }
 });
 
@@ -124,9 +161,11 @@ Interceptor.attach(localize, {
 });
 
 send({kind: 'ready', setup: setup.toString(), localize: localize.toString(),
-      preset_lookup: presetLookup.toString(), terrain_decode: terrainDecode.toString()});
+      preset_lookup: presetLookup.toString(), terrain_decode: terrainDecode.toString(),
+      rule_selector: ruleSelector.toString()});
 """ % (
-    json.dumps(MODULE), SETUP_RVA, LOCALIZE_RVA, PRESET_LOOKUP_RVA, TERRAIN_DECODE_RVA
+    json.dumps(MODULE), SETUP_RVA, LOCALIZE_RVA, PRESET_LOOKUP_RVA,
+    TERRAIN_DECODE_RVA, RULE_SELECTOR_RVA
 )
 
 

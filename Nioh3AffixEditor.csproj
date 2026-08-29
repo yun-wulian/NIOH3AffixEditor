@@ -88,6 +88,9 @@
     <EmbeddedResource Include="Resources\scroll_rule_candidates.csv"
                       LogicalName="Nioh3AffixEditor.Resources.scroll_rule_candidates.csv"
                       Condition="Exists('Resources\scroll_rule_candidates.csv')" />
+    <EmbeddedResource Include="Resources\scroll_environment_presets.csv"
+                      LogicalName="Nioh3AffixEditor.Resources.scroll_environment_presets.csv"
+                      Condition="Exists('Resources\scroll_environment_presets.csv')" />
   </ItemGroup>
 
   <!-- Copy native DLL to output directory for development (not for publish) -->

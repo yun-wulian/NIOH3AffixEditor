@@ -99,6 +99,13 @@ public sealed class ScrollRuleSeedResolver
     }
 
     public bool TryResolve(IReadOnlyList<ushort> desiredKeys, out uint seed, out string? error)
+        => TryResolve(desiredKeys, Array.Empty<ushort>(), out seed, out error);
+
+    public bool TryResolve(
+        IReadOnlyList<ushort> desiredKeys,
+        IReadOnlyCollection<ushort> excludedKeys,
+        out uint seed,
+        out string? error)
     {
         seed = 0;
         error = null;
@@ -110,6 +117,14 @@ public sealed class ScrollRuleSeedResolver
         if (desiredKeys.Distinct().Count() != desiredKeys.Count)
         {
             error = "同一条特殊规则不能重复选择。";
+            return false;
+        }
+        var excluded = excludedKeys
+            .Where(key => key != 0 && key != ushort.MaxValue)
+            .ToHashSet();
+        if (desiredKeys.Any(excluded.Contains))
+        {
+            error = "所选敌人组合会排除其中一条自定义规则，请更换敌人组合或规则。";
             return false;
         }
         var deltas = desiredKeys.Select(key => _byKey[key].RankDelta).ToArray();
@@ -129,8 +144,17 @@ public sealed class ScrollRuleSeedResolver
             }
         }
 
-        var cacheKey = string.Join('-', desiredKeys.Select(key => key.ToString("X4", CultureInfo.InvariantCulture)));
+        var cacheKey = string.Join('-', desiredKeys.Select(key => key.ToString("X4", CultureInfo.InvariantCulture)))
+            + "/" + string.Join('-', excluded.Order().Select(
+                key => key.ToString("X4", CultureInfo.InvariantCulture)));
         if (_cache.TryGetValue(cacheKey, out seed)) return true;
+
+        var firstDrawKeys = excluded.Count == 0 ? _firstDrawKeys : BuildFirstDrawKeys(excluded);
+        if (firstDrawKeys.Length == 0)
+        {
+            error = "所选敌人组合没有可用的首条特殊规则。";
+            return false;
+        }
 
         long found = -1;
         var workers = Math.Max(1, Environment.ProcessorCount);
@@ -144,7 +168,7 @@ public sealed class ScrollRuleSeedResolver
                     break;
                 }
                 var candidateSeed = (uint)raw;
-                if (!Matches(candidateSeed, desiredKeys)) continue;
+                if (!MatchesCore(candidateSeed, desiredKeys, excluded, firstDrawKeys)) continue;
                 Interlocked.CompareExchange(ref found, candidateSeed, -1);
                 loopState.Stop();
                 break;
@@ -162,12 +186,32 @@ public sealed class ScrollRuleSeedResolver
     }
 
     public bool Matches(uint seed, IReadOnlyList<ushort> desiredKeys)
+        => Matches(seed, desiredKeys, Array.Empty<ushort>());
+
+    public bool Matches(
+        uint seed,
+        IReadOnlyList<ushort> desiredKeys,
+        IReadOnlyCollection<ushort> excludedKeys)
     {
-        if (desiredKeys.Count is < 1 or > 3 || _firstDrawKeys.Length == 0) return false;
+        var excluded = excludedKeys
+            .Where(key => key != 0 && key != ushort.MaxValue)
+            .ToHashSet();
+        var firstDrawKeys = excluded.Count == 0 ? _firstDrawKeys : BuildFirstDrawKeys(excluded);
+        return MatchesCore(seed, desiredKeys, excluded, firstDrawKeys);
+    }
+
+    private bool MatchesCore(
+        uint seed,
+        IReadOnlyList<ushort> desiredKeys,
+        IReadOnlySet<ushort> excludedKeys,
+        ushort[] firstDrawKeys)
+    {
+        if (desiredKeys.Count is < 1 or > 3 || firstDrawKeys.Length == 0
+            || desiredKeys.Any(excludedKeys.Contains)) return false;
         var state = seed & SeedMask;
         var initialRank = Math.Min((int)(NextFloat(ref state) * 5f), 4) + 1;
-        var firstDraw = Math.Min((int)(NextFloat(ref state) * _firstDrawKeys.Length), _firstDrawKeys.Length - 1);
-        var firstKey = _firstDrawKeys[firstDraw];
+        var firstDraw = Math.Min((int)(NextFloat(ref state) * firstDrawKeys.Length), firstDrawKeys.Length - 1);
+        var firstKey = firstDrawKeys[firstDraw];
         if (firstKey != desiredKeys[0] || !_byKey.TryGetValue(firstKey, out var firstCandidate)) return false;
 
         Span<ushort> selected = stackalloc ushort[3];
@@ -188,7 +232,8 @@ public sealed class ScrollRuleSeedResolver
             {
                 var candidate = _candidates[index];
                 var key = candidate.SelectionKey;
-                if (!candidate.Enabled || Contains(selected, selectedCount, key)) continue;
+                if (!candidate.Enabled || excludedKeys.Contains(key)
+                    || Contains(selected, selectedCount, key)) continue;
                 if (key != 0 && HasConflict(selected, selectedCount, candidate)) continue;
 
                 var delta = candidate.RankDelta;
@@ -234,6 +279,19 @@ public sealed class ScrollRuleSeedResolver
             if (currentRank == 0f) return desiredKeys.Count == selectedCount;
         }
         return desiredKeys.Count == selectedCount;
+    }
+
+    private ushort[] BuildFirstDrawKeys(IReadOnlySet<ushort> excludedKeys)
+    {
+        var first = new List<ushort>();
+        foreach (var candidate in _candidates)
+        {
+            if (!candidate.Enabled || candidate.SelectionKey == ushort.MaxValue
+                || excludedKeys.Contains(candidate.SelectionKey)) continue;
+            for (var index = 0; index < candidate.Weights[2]; index++)
+                first.Add(candidate.SelectionKey);
+        }
+        return first.ToArray();
     }
 
     private bool HasConflict(ReadOnlySpan<ushort> selected, int count, Candidate candidate)
