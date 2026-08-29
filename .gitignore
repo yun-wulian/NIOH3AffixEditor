@@ -29,6 +29,8 @@ nul
 Resources/
 *.xlsx
 tools/*.csv
+# Investigation probes are local by default. Add proven tools with git add -f.
+tools/*.py
 
 
 Nioh3AffixCore/build-current/
