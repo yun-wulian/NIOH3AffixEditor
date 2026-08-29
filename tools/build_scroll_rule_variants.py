@@ -25,6 +25,8 @@ DEFAULT_AUDIT = ROOT / "tools" / "generated" / "scroll_rule_variants.json"
 AUTO_HASH = 0x034BA650
 DROP_HASH = 0x0378F7D2
 ICHINAN_HASH = 0x03606B44
+COMPANION_HASH = 0x0377EE67
+AUTO_RECOVERY_HASH = 0x03692EB8
 
 CSV_FIELDS = (
     "family",
@@ -51,6 +53,21 @@ class BuildError(ValueError):
     pass
 
 
+def format_number(value: float) -> str:
+    return f"{value:g}"
+
+
+def with_rank(display: str, rank_delta: float) -> str:
+    sign = "+" if rank_delta > 0 else ""
+    return f"{display} | 点数 {sign}{format_number(rank_delta)}"
+
+
+def apply_tier(name: str, tier: str) -> str:
+    if "{}" in name:
+        return name.replace("{}", tier)
+    return f"{name}{tier}" if tier else name
+
+
 def records(data: bytes, stride: int, header: int = 8):
     payload = len(data) - header
     if payload < 0 or payload % stride:
@@ -67,6 +84,7 @@ def build_rows(archive_dir: Path) -> list[dict]:
     skills, _ = load_archive_entry(archive_dir, "archive_03.bin", 235)
     drop_links, _ = load_archive_entry(archive_dir, "archive_03.bin", 758)
     graces, _ = load_archive_entry(archive_dir, "archive_03.bin", 278)
+    characters, _ = load_archive_entry(archive_dir, "archive_03.bin", 970)
 
     auto_names: dict[int, tuple[int, str]] = {}
     for row in records(skills, 0x1A0):
@@ -88,17 +106,40 @@ def build_rows(archive_dir: Path) -> list[dict]:
         if target_id and grace_id in grace_names:
             drop_names[target_id] = grace_names[grace_id]
 
+    companion_ids = {
+        struct.unpack_from("<I", row, 0x04)[0]
+        for row in records(rules, 0x38)
+        if struct.unpack_from("<I", row, 0x0C)[0] == COMPANION_HASH
+    }
+    companion_names: dict[int, tuple[int, str]] = {}
+    for target_id in companion_ids:
+        needle = struct.pack("<I", target_id)
+        candidates: set[tuple[int, str]] = set()
+        start = 0
+        while (offset := characters.find(needle, start)) >= 0:
+            if offset + 0x40 <= len(characters):
+                name_hash = struct.unpack_from("<I", characters, offset + 0x3C)[0]
+                if name_hash in locale:
+                    candidates.add((name_hash, locale[name_hash]))
+            start = offset + 1
+        if len(candidates) != 1:
+            raise BuildError(
+                f"companion 0x{target_id:X} resolved to {sorted(candidates)!r}"
+            )
+        companion_names[target_id] = candidates.pop()
+
     result: list[dict] = []
     for row in records(rules, 0x38):
         name_hash = struct.unpack_from("<I", row, 0x0C)[0]
-        if name_hash not in (AUTO_HASH, DROP_HASH, ICHINAN_HASH):
-            continue
         rule_id = struct.unpack_from("<H", row, 0x00)[0]
         rank_delta = struct.unpack_from("<f", row, 0x14)[0]
         raw_max = struct.unpack_from("<f", row, 0x18)[0]
         selection_key = struct.unpack_from("<H", row, 0x20)[0]
         subtype = struct.unpack_from("<H", row, 0x34)[0]
         selectable = (row[0x36] & 1) != 0
+
+        if rule_id == 0 or selection_key == 0:
+            continue
 
         if name_hash == AUTO_HASH:
             family = "automatic_activation"
@@ -117,7 +158,7 @@ def build_rows(archive_dir: Path) -> list[dict]:
             value = int(raw_max / 10.0)
             tier = f"+{value}%"
             display = f"优先掉落率上升（{target}）{tier}"
-        else:
+        elif name_hash == ICHINAN_HASH:
             family = "ichinan"
             target_id = subtype
             target_hash = struct.unpack_from("<I", row, 0x08)[0]
@@ -125,6 +166,28 @@ def build_rows(archive_dir: Path) -> list[dict]:
             value = int(raw_max / 10.0)
             tier = f"+{value}%"
             display = f"一难横行（{target}）{tier}"
+        elif name_hash == COMPANION_HASH:
+            family = "companion"
+            target_id = struct.unpack_from("<I", row, 0x04)[0]
+            target_hash, target = companion_names.get(
+                target_id, (0, f"未知同行者 0x{target_id:08X}")
+            )
+            tier = ""
+            display = f"同行者（{target}）"
+        else:
+            family = "generic"
+            target_id = 0
+            target_hash = name_hash
+            target = locale.get(name_hash, f"未知规则 0x{name_hash:08X}")
+            if name_hash == AUTO_RECOVERY_HASH:
+                tier = f"{format_number(raw_max / 60.0)}秒"
+            elif raw_max:
+                tier = f"+{format_number(raw_max / 10.0)}%"
+            else:
+                tier = ""
+            display = apply_tier(target, tier)
+
+        display = with_rank(display, rank_delta)
 
         result.append(
             {
@@ -143,11 +206,22 @@ def build_rows(archive_dir: Path) -> list[dict]:
             }
         )
 
-    expected = {"automatic_activation": 103, "preferred_drop": 60, "ichinan": 69}
+    expected = {
+        "automatic_activation": 103,
+        "preferred_drop": 60,
+        "ichinan": 69,
+        "companion": 13,
+        "generic": 55,
+    }
     actual = {family: sum(row["family"] == family for row in result) for family in expected}
     if actual != expected:
         raise BuildError(f"unexpected family counts: {actual}, expected {expected}")
-    unresolved = [row for row in result if row["selectable"] and row["target_hash"] == 0]
+    unresolved = [
+        row for row in result
+        if row["selectable"]
+        and row["family"] in ("automatic_activation", "preferred_drop", "ichinan", "companion")
+        and row["target_hash"] == 0
+    ]
     if unresolved:
         raise BuildError(f"{len(unresolved)} parameterized rule target(s) could not be resolved")
     return sorted(result, key=lambda row: (row["family"], row["target"], row["raw_max"]))
@@ -233,7 +307,7 @@ def main() -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     counts = {family: sum(row["family"] == family for row in rows) for family in (
-        "automatic_activation", "preferred_drop", "ichinan"
+        "automatic_activation", "preferred_drop", "ichinan", "companion", "generic"
     )}
     print(f"built {len(rows)} variants: {counts}")
     print(f"csv: {args.csv_out}")

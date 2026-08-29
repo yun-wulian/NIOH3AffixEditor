@@ -20,24 +20,45 @@ class ScrollRuleVariantTests(unittest.TestCase):
         path = ROOT / "Resources" / "scroll_rule_variants.csv"
         with path.open(encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream))
-        self.assertEqual(232, len(rows))
+        self.assertEqual(300, len(rows))
         counts = {
             family: sum(row["family"] == family for row in rows)
-            for family in ("automatic_activation", "preferred_drop", "ichinan")
+            for family in (
+                "automatic_activation", "preferred_drop", "ichinan", "companion", "generic"
+            )
         }
         self.assertEqual(
-            {"automatic_activation": 103, "preferred_drop": 60, "ichinan": 69}, counts
+            {
+                "automatic_activation": 103,
+                "preferred_drop": 60,
+                "ichinan": 69,
+                "companion": 13,
+                "generic": 55,
+            },
+            counts,
         )
         by_display = {row["display"]: row for row in rows}
-        self.assertEqual("0x671E", by_display["自动发动（禁风符）60秒"]["selection_key"])
-        self.assertEqual("0x0F30", by_display["优先掉落率上升（月读的恩宠）+15%"]["selection_key"])
-        self.assertEqual("0xF03E", by_display["一难横行（手甲钩）+50%"]["selection_key"])
+        self.assertEqual(
+            "0x671E", by_display["自动发动（禁风符）60秒 | 点数 +4"]["selection_key"]
+        )
+        self.assertEqual(
+            "0x0F30", by_display["优先掉落率上升（月读的恩宠）+15% | 点数 +1"]["selection_key"]
+        )
+        self.assertEqual(
+            "0xF03E", by_display["一难横行（手甲钩）+50% | 点数 -2"]["selection_key"]
+        )
+        self.assertEqual(
+            "0x2589", by_display["同行者（本多忠胜） | 点数 +3"]["selection_key"]
+        )
+        self.assertEqual(
+            "0xCA69", by_display["追击和近身刺击伤害增加+100% | 点数 +5"]["selection_key"]
+        )
 
     def test_archive_rebuild_matches_committed_catalog_when_available(self):
         if not builder.DEFAULT_ARCHIVE_DIR.exists():
             self.skipTest("unpacked game archive is not installed")
         rows = builder.build_rows(builder.DEFAULT_ARCHIVE_DIR)
-        self.assertEqual(232, len(rows))
+        self.assertEqual(300, len(rows))
         candidates = builder.build_candidate_rows(builder.DEFAULT_ARCHIVE_DIR)
         self.assertEqual(301, len(candidates))
 

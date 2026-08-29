@@ -61,10 +61,10 @@ Require(preservedScroll.Quality == 4
     "Editing scroll basics overwrote an unknown special-rule header");
 
 var scrollVariants = ScrollRuleVariantTable.LoadDefault();
-Require(scrollVariants.Options.Count == 208, "Parameterized scroll-rule variants did not load");
-Require(scrollVariants.TryResolve("自动发动（斥风符）60秒", out var automaticVariant)
+Require(scrollVariants.Options.Count == 276, "Complete scroll-rule variants did not load");
+Require(scrollVariants.TryResolve("自动发动（斥风符）60秒 | 点数 +3", out var automaticVariant)
     && automaticVariant.SelectionKey == 0x634C, "Automatic activation target did not resolve");
-Require(scrollVariants.TryResolve("一难横行（手甲钩）+50%", out var ichinanVariant)
+Require(scrollVariants.TryResolve("一难横行（手甲钩）+50% | 点数 -2", out var ichinanVariant)
     && ichinanVariant.SelectionKey == 0xF03E, "Ichinan target did not resolve");
 var seedResolver = ScrollRuleSeedResolver.LoadDefault();
 Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not load");
