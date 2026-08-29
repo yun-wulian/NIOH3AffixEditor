@@ -144,7 +144,12 @@ def select_rule_keys(
             eligible.append((candidate, weight))
             total_weight += weight
 
-        if total_weight <= 0 or total_weight > 0xFFFF:
+        # The game stops and leaves the remaining output words zero when no
+        # eligible weight remains.  It also stops as soon as the selected
+        # rank deltas bring the initial rank budget exactly back to zero.
+        if total_weight == 0:
+            break
+        if total_weight < 0 or total_weight > 0xFFFF:
             raise SelectorError(f"slot {slot + 1} has invalid total weight {total_weight}")
 
         draw = _float32(random.next_float() * _float32(float(total_weight)))
@@ -160,7 +165,10 @@ def select_rule_keys(
 
         selected.append(chosen.selection_key)
         current_rank = _float32(current_rank - chosen.rank_delta)
+        if current_rank == 0.0:
+            break
 
+    selected.extend([0] * (3 - len(selected)))
     return selected[0], selected[1], selected[2]
 
 

@@ -47,6 +47,30 @@ class ScrollRuleSelectorTests(unittest.TestCase):
         by_key = {candidate.selection_key: candidate.rule_id for candidate in candidates}
         self.assertEqual((0x03A2, 0x00AE, 0x13FF), tuple(by_key[key] for key in keys))
 
+    def test_rank_budget_zero_stops_after_preferred_drop(self):
+        if not selector.DEFAULT_ARCHIVE_DIR.exists():
+            self.skipTest("unpacked game archive is not installed")
+        candidates = selector.load_candidates(selector.DEFAULT_ARCHIVE_DIR)
+        keys = selector.select_rule_keys(
+            candidates,
+            seed=0x0785446C,
+            category=3,
+            excluded_selection_keys=(0x4760, 0xFFFF),
+        )
+        self.assertEqual((0x2141, 0x0000, 0x0000), keys)
+
+    def test_rank_budget_zero_stops_after_automatic_and_ichinan(self):
+        if not selector.DEFAULT_ARCHIVE_DIR.exists():
+            self.skipTest("unpacked game archive is not installed")
+        candidates = selector.load_candidates(selector.DEFAULT_ARCHIVE_DIR)
+        keys = selector.select_rule_keys(
+            candidates,
+            seed=0x02C4F15C,
+            category=3,
+            excluded_selection_keys=(0xFFFF,),
+        )
+        self.assertEqual((0x634C, 0xF03E, 0x0000), keys)
+
 
 if __name__ == "__main__":
     unittest.main()
