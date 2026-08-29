@@ -199,6 +199,28 @@ internal static partial class NativeBridge
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WriteScrollBasics(byte quality, byte challengeCount);
 
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static unsafe partial bool ReadScrollRules(
+        ushort* outPresetId,
+        ushort* outPresetCopyId,
+        uint* outParameterCode,
+        uint* outFlags,
+        uint* outMissionVariant,
+        uint* outTerrainCode);
+
+    [LibraryImport(DllName)]
+    [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WriteScrollRules(
+        ushort presetId,
+        ushort presetCopyId,
+        uint parameterCode,
+        uint flags,
+        uint missionVariant,
+        uint terrainCode);
+
     // 错误信息
     [LibraryImport(DllName)]
     [UnmanagedCallConv(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvCdecl)])]
@@ -292,6 +314,35 @@ internal static partial class NativeBridge
             bool result = ReadScrollBasics(&tempQuality, &tempChallengeCount);
             quality = tempQuality;
             challengeCount = tempChallengeCount;
+            return result;
+        }
+    }
+
+    public static bool TryReadScrollRules(
+        out ushort presetId,
+        out ushort presetCopyId,
+        out uint parameterCode,
+        out uint flags,
+        out uint missionVariant,
+        out uint terrainCode)
+    {
+        unsafe
+        {
+            ushort tempPresetId = 0;
+            ushort tempPresetCopyId = 0;
+            uint tempParameterCode = 0;
+            uint tempFlags = 0;
+            uint tempMissionVariant = 0;
+            uint tempTerrainCode = 0;
+            bool result = ReadScrollRules(
+                &tempPresetId, &tempPresetCopyId, &tempParameterCode, &tempFlags,
+                &tempMissionVariant, &tempTerrainCode);
+            presetId = tempPresetId;
+            presetCopyId = tempPresetCopyId;
+            parameterCode = tempParameterCode;
+            flags = tempFlags;
+            missionVariant = tempMissionVariant;
+            terrainCode = tempTerrainCode;
             return result;
         }
     }

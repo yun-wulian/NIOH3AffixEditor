@@ -30,6 +30,36 @@ Require(skills.Options.Count == 0, "Empty skill table exposed options");
 Require(items.TryResolveToInt16("54315", out var armorId), "Unsigned armor ID did not parse");
 Require(items.TryResolveToInt16("1443", out var weaponId), "Unsigned weapon ID did not parse");
 
+const string scrollPresetCsv = """
+name,preset_id,preset_copy_id,parameter_code,flags,mission_variant,terrain_code,rule1,rule2,rule3
+Preset A,0x01E6,0x01E6,0x132E29AA,0x06800080,0x00004F6A,0x02AEB242,Rule A1,Rule A2,Rule A3
+Preset B,0x0238,0x0238,0x132E29AA,0x0F800084,0x00004BAD,0x0971DC44,Rule B1,Rule B2,Rule B3
+""";
+var scrollPresets = ScrollRulePresetTable.LoadFromCsv(new StringReader(scrollPresetCsv));
+Require(scrollPresets.Options.Count == 2, "Scroll preset CSV did not load both options");
+var scrollVm = new ScrollViewModel(scrollPresets);
+var knownScroll = new ScrollData(4, 8, 0x01E6, 0x01E6, 0x132E29AA, 0x06800080, 0x00004F6A, 0x02AEB242);
+scrollVm.SetFromData(knownScroll);
+Require(scrollVm.Rule1Text == "Rule A1", "Known scroll preset did not resolve");
+scrollVm.SelectedRulePresetOption = scrollPresets.Options.Single(x => x.StartsWith("Preset B", StringComparison.Ordinal));
+Require(scrollVm.TryToData(out var changedScroll, out var scrollError), scrollError ?? "Selected scroll preset did not parse");
+Require(changedScroll.RulePresetId == 0x0238
+    && changedScroll.RuleFlags == 0x0F800084
+    && changedScroll.MissionVariant == 0x00004BAD
+    && changedScroll.TerrainCode == 0x0971DC44,
+    "Selected scroll preset fields did not round-trip");
+var unknownScroll = new ScrollData(3, 5, 0x0777, 0x0777, 0xDEADBEEF, 0x12345678, 0x11223344, 0x55667788);
+scrollVm.SetFromData(unknownScroll);
+scrollVm.QualityText = "4";
+Require(scrollVm.TryToData(out var preservedScroll, out scrollError), scrollError ?? "Unknown scroll preset was not preserved");
+Require(preservedScroll.Quality == 4
+    && preservedScroll.RulePresetId == unknownScroll.RulePresetId
+    && preservedScroll.RuleParameterCode == unknownScroll.RuleParameterCode
+    && preservedScroll.RuleFlags == unknownScroll.RuleFlags
+    && preservedScroll.MissionVariant == unknownScroll.MissionVariant
+    && preservedScroll.TerrainCode == unknownScroll.TerrainCode,
+    "Editing scroll basics overwrote an unknown special-rule header");
+
 var armorDisplay = items.FormatForDisplay(armorId);
 var weaponDisplay = items.FormatForDisplay(weaponId);
 Require(armorDisplay == "54315", $"Unexpected resource-free armor display: {armorDisplay}");

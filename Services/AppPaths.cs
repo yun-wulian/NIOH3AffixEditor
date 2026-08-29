@@ -19,4 +19,7 @@ public static class AppPaths
 
     public static string GetUnderworldSkillTablePath()
         => System.IO.Path.Combine(GetAppDataDir(), "underworld_skill_table.csv");
+
+    public static string GetScrollRulePresetTablePath()
+        => System.IO.Path.Combine(GetAppDataDir(), "scroll_rule_presets.csv");
 }

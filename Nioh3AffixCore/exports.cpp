@@ -1129,6 +1129,103 @@ NIOH3AFFIXCORE_API bool __cdecl WriteScrollBasics(uint8_t quality, uint8_t chall
     return true;
 }
 
+NIOH3AFFIXCORE_API bool __cdecl ReadScrollRules(
+    uint16_t* outPresetId,
+    uint16_t* outPresetCopyId,
+    uint32_t* outParameterCode,
+    uint32_t* outFlags,
+    uint32_t* outMissionVariant,
+    uint32_t* outTerrainCode
+) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (g_processHandle == nullptr) {
+        SetLastError("Not attached to a process");
+        return false;
+    }
+    if (GetCurrentType() != EQUIP_TYPE_SCROLL
+        || (!outPresetId && !outPresetCopyId && !outParameterCode && !outFlags
+            && !outMissionVariant && !outTerrainCode)) {
+        SetLastError("Current record is not a scroll");
+        return false;
+    }
+
+    QWORD base = g_soulCoreInjector.GetEquipmentBase();
+    if (base == 0) {
+        SetLastError("Scroll base address not captured yet");
+        return false;
+    }
+
+    SIZE_T bytesRead = 0;
+    auto readField = [&](int offset, void* output, SIZE_T size, const char* error) -> bool {
+        if (!output) return true;
+        if (!ReadProcessMemory(g_processHandle, (LPCVOID)(base + offset), output, size, &bytesRead)
+            || bytesRead != size) {
+            SetLastError(error);
+            return false;
+        }
+        return true;
+    };
+
+    if (!readField(EquipmentLayout::SCROLL_RULE_PRESET_ID_OFFSET, outPresetId, sizeof(uint16_t), "Failed to read scroll rule preset ID")
+        || !readField(EquipmentLayout::SCROLL_RULE_PRESET_COPY_ID_OFFSET, outPresetCopyId, sizeof(uint16_t), "Failed to read scroll rule preset copy ID")
+        || !readField(EquipmentLayout::SCROLL_RULE_PARAMETER_CODE_OFFSET, outParameterCode, sizeof(uint32_t), "Failed to read scroll rule parameter code")
+        || !readField(EquipmentLayout::SCROLL_RULE_FLAGS_OFFSET, outFlags, sizeof(uint32_t), "Failed to read scroll rule flags")
+        || !readField(EquipmentLayout::SCROLL_MISSION_VARIANT_OFFSET, outMissionVariant, sizeof(uint32_t), "Failed to read scroll mission variant")
+        || !readField(EquipmentLayout::SCROLL_TERRAIN_CODE_OFFSET, outTerrainCode, sizeof(uint32_t), "Failed to read scroll terrain code")) {
+        return false;
+    }
+
+    g_lastError.clear();
+    return true;
+}
+
+NIOH3AFFIXCORE_API bool __cdecl WriteScrollRules(
+    uint16_t presetId,
+    uint16_t presetCopyId,
+    uint32_t parameterCode,
+    uint32_t flags,
+    uint32_t missionVariant,
+    uint32_t terrainCode
+) {
+    std::lock_guard<std::recursive_mutex> lock(g_mutex);
+    if (g_processHandle == nullptr) {
+        SetLastError("Not attached to a process");
+        return false;
+    }
+    if (GetCurrentType() != EQUIP_TYPE_SCROLL) {
+        SetLastError("Current record is not a scroll");
+        return false;
+    }
+
+    QWORD base = g_soulCoreInjector.GetEquipmentBase();
+    if (base == 0) {
+        SetLastError("Scroll base address not captured yet");
+        return false;
+    }
+
+    SIZE_T bytesWritten = 0;
+    auto writeField = [&](int offset, const void* input, SIZE_T size, const char* error) -> bool {
+        if (!WriteProcessMemory(g_processHandle, (LPVOID)(base + offset), input, size, &bytesWritten)
+            || bytesWritten != size) {
+            SetLastError(error);
+            return false;
+        }
+        return true;
+    };
+
+    if (!writeField(EquipmentLayout::SCROLL_RULE_PRESET_ID_OFFSET, &presetId, sizeof(presetId), "Failed to write scroll rule preset ID")
+        || !writeField(EquipmentLayout::SCROLL_RULE_PRESET_COPY_ID_OFFSET, &presetCopyId, sizeof(presetCopyId), "Failed to write scroll rule preset copy ID")
+        || !writeField(EquipmentLayout::SCROLL_RULE_PARAMETER_CODE_OFFSET, &parameterCode, sizeof(parameterCode), "Failed to write scroll rule parameter code")
+        || !writeField(EquipmentLayout::SCROLL_RULE_FLAGS_OFFSET, &flags, sizeof(flags), "Failed to write scroll rule flags")
+        || !writeField(EquipmentLayout::SCROLL_MISSION_VARIANT_OFFSET, &missionVariant, sizeof(missionVariant), "Failed to write scroll mission variant")
+        || !writeField(EquipmentLayout::SCROLL_TERRAIN_CODE_OFFSET, &terrainCode, sizeof(terrainCode), "Failed to write scroll terrain code")) {
+        return false;
+    }
+
+    g_lastError.clear();
+    return true;
+}
+
 NIOH3AFFIXCORE_API bool __cdecl EnableSkillBypass() {
     std::lock_guard<std::recursive_mutex> lock(g_mutex);
 

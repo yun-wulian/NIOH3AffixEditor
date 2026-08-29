@@ -539,6 +539,7 @@
                     <Button Content="刷新属性" Command="{Binding RefreshScrollCommand}" Padding="12,6" Margin="0,0,8,0" />
                     <Button Content="应用属性" Command="{Binding ApplyScrollCommand}" Padding="12,6" />
                 </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel DataContext="{Binding Scroll}">
                     <TextBlock Text="绘卷品质" Foreground="#666" Margin="0,0,0,2" />
                     <TextBox Text="{Binding QualityText, UpdateSourceTrigger=PropertyChanged}"
@@ -548,8 +549,44 @@
                     <TextBlock Text="可挑战次数" Foreground="#666" Margin="0,0,0,2" />
                     <TextBox Text="{Binding ChallengeCountText, UpdateSourceTrigger=PropertyChanged}"
                              PreviewTextInput="NumericTextBox_PreviewTextInput"
-                             DataObject.Pasting="NumericTextBox_OnPaste" />
+                             DataObject.Pasting="NumericTextBox_OnPaste"
+                             Margin="0,0,0,10" />
+
+                    <TextBlock Text="特殊规则／任务预设" Foreground="#666" Margin="0,0,0,2" />
+                    <ComboBox Style="{StaticResource VirtualizedSearchComboBox}"
+                              ItemsSource="{Binding FilteredRulePresetOptions}"
+                              IsDropDownOpen="{Binding IsRulePresetDropDownOpen}"
+                              IsEditable="True"
+                              SelectedItem="{Binding SelectedRulePresetOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              IsTextSearchEnabled="False"
+                              StaysOpenOnEdit="True"
+                              MaxDropDownHeight="360"
+                              Text="{Binding RulePresetText, UpdateSourceTrigger=PropertyChanged}"
+                              Margin="0,0,0,10" />
+
+                    <TextBlock Text="规则 1" Foreground="#666" />
+                    <TextBlock Text="{Binding Rule1Text}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <TextBlock Text="规则 2" Foreground="#666" />
+                    <TextBlock Text="{Binding Rule2Text}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                    <TextBlock Text="规则 3" Foreground="#666" />
+                    <TextBlock Text="{Binding Rule3Text}" TextWrapping="Wrap" Margin="0,0,0,10" />
+
+                    <TextBlock Text="参数编码 / 标志" Foreground="#666" />
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="{Binding ParameterCodeText, Mode=OneWay}" />
+                        <Run Text="  /  " />
+                        <Run Text="{Binding FlagsText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="关联任务 / 地形编码" Foreground="#666" Margin="0,6,0,0" />
+                    <TextBlock TextWrapping="Wrap">
+                        <Run Text="{Binding MissionVariantText, Mode=OneWay}" />
+                        <Run Text="  /  " />
+                        <Run Text="{Binding TerrainCodeText, Mode=OneWay}" />
+                    </TextBlock>
+                    <TextBlock Text="切换完整预设会同时改变特殊规则、出现敌人及关联地形。"
+                               Foreground="#888" TextWrapping="Wrap" Margin="0,6,0,0" />
                 </StackPanel>
+                </ScrollViewer>
             </DockPanel>
         </Border>
 

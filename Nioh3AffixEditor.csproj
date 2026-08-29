@@ -75,6 +75,12 @@
                       Condition="Exists('Resources\\underworld_skill_table.csv')" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources\scroll_rule_presets.csv"
+                      LogicalName="Nioh3AffixEditor.Resources.scroll_rule_presets.csv"
+                      Condition="Exists('Resources\scroll_rule_presets.csv')" />
+  </ItemGroup>
+
   <!-- Copy native DLL to output directory for development (not for publish) -->
   <ItemGroup>
     <None Include="Nioh3AffixCore\bin\Release\Nioh3AffixCore.dll"

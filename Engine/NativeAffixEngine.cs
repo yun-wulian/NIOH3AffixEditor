@@ -499,7 +499,20 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
             var error = NativeBridge.GetLastErrorString();
             throw new InvalidOperationException($"Failed to read scroll data: {error}");
         }
-        return Task.FromResult(new ScrollData(quality, challengeCount));
+        if (!NativeBridge.TryReadScrollRules(
+            out ushort presetId,
+            out ushort presetCopyId,
+            out uint parameterCode,
+            out uint flags,
+            out uint missionVariant,
+            out uint terrainCode))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to read scroll special rules: {error}");
+        }
+        return Task.FromResult(new ScrollData(
+            quality, challengeCount, presetId, presetCopyId, parameterCode, flags,
+            missionVariant, terrainCode));
     }
 
     public Task WriteScrollAsync(ScrollData data, CancellationToken cancellationToken)
@@ -509,6 +522,17 @@ public sealed class NativeAffixEngine : IAffixEngine, IDisposable
             throw new InvalidOperationException("Not ready to write scroll.");
         if (CurrentEquipmentType != 4)
             throw new InvalidOperationException("当前选中的不是绘卷。");
+        if (!NativeBridge.WriteScrollRules(
+            data.RulePresetId,
+            data.RulePresetCopyId,
+            data.RuleParameterCode,
+            data.RuleFlags,
+            data.MissionVariant,
+            data.TerrainCode))
+        {
+            var error = NativeBridge.GetLastErrorString();
+            throw new InvalidOperationException($"Failed to write scroll special rules: {error}");
+        }
         if (!NativeBridge.WriteScrollBasics(data.Quality, data.ChallengeCount))
         {
             var error = NativeBridge.GetLastErrorString();

@@ -127,6 +127,20 @@ extern "C" {
 
     NIOH3AFFIXCORE_API bool __cdecl ReadScrollBasics(uint8_t* outQuality, uint8_t* outChallengeCount);
     NIOH3AFFIXCORE_API bool __cdecl WriteScrollBasics(uint8_t quality, uint8_t challengeCount);
+    NIOH3AFFIXCORE_API bool __cdecl ReadScrollRules(
+        uint16_t* outPresetId,
+        uint16_t* outPresetCopyId,
+        uint32_t* outParameterCode,
+        uint32_t* outFlags,
+        uint32_t* outMissionVariant,
+        uint32_t* outTerrainCode);
+    NIOH3AFFIXCORE_API bool __cdecl WriteScrollRules(
+        uint16_t presetId,
+        uint16_t presetCopyId,
+        uint32_t parameterCode,
+        uint32_t flags,
+        uint32_t missionVariant,
+        uint32_t terrainCode);
 
     // 获取最后一次错误信息
     NIOH3AFFIXCORE_API const char* __cdecl GetLastErrorMessage();

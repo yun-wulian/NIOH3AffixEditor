@@ -7,6 +7,12 @@ namespace EquipmentLayout {
     constexpr BYTE SCROLL_RECORD_TYPE = 0x01;
     constexpr int SCROLL_QUALITY_OFFSET = 0x30;
     constexpr int SCROLL_CHALLENGE_COUNT_OFFSET = 0x33;
+    constexpr int SCROLL_RULE_PRESET_ID_OFFSET = 0x10;
+    constexpr int SCROLL_RULE_PRESET_COPY_ID_OFFSET = 0x12;
+    constexpr int SCROLL_RULE_PARAMETER_CODE_OFFSET = 0x14;
+    constexpr int SCROLL_RULE_FLAGS_OFFSET = 0x18;
+    constexpr int SCROLL_MISSION_VARIANT_OFFSET = 0x1C;
+    constexpr int SCROLL_TERRAIN_CODE_OFFSET = 0x20;
 
     // 物品ID (2 bytes, short)
     constexpr int ITEM_ID_OFFSET = 0x00;

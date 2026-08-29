@@ -24,6 +24,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly AffixIdTable _affixIdTable;
     private readonly ItemIdTable _itemIdTable;
     private readonly UnderworldSkillTable _underworldSkillTable;
+    private readonly ScrollRulePresetTable _scrollRulePresetTable;
 
     private readonly DispatcherTimer _pollTimer;
     private ulong? _lastEquipmentBase;
@@ -54,12 +55,13 @@ public sealed class MainViewModel : ObservableObject
         _affixIdTable = AffixIdTable.LoadDefault();
         _itemIdTable = ItemIdTable.LoadDefault();
         _underworldSkillTable = UnderworldSkillTable.LoadDefault();
+        _scrollRulePresetTable = ScrollRulePresetTable.LoadDefault();
 
         Slots = new ObservableCollection<AffixSlotViewModel>(
             Enumerable.Range(1, 7).Select(i => new AffixSlotViewModel(_affixIdTable, i)));
         Equipment = new EquipmentViewModel(_itemIdTable, _underworldSkillTable);
         SoulCore = new SoulCoreViewModel();
-        Scroll = new ScrollViewModel();
+        Scroll = new ScrollViewModel(_scrollRulePresetTable);
 
         StartStopCommand = new RelayCommand(() => _ = StartStopAsync());
         OpenAffixIdTableCommand = new RelayCommand(OpenAffixIdTableInBrowser);
