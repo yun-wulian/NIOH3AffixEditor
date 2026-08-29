@@ -70,6 +70,13 @@ var seedResolver = ScrollRuleSeedResolver.LoadDefault();
 Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not load");
 var environmentPresets = ScrollEnvironmentPresetTable.LoadDefault();
 Require(environmentPresets.Options.Count == 13, "Scroll environment presets did not load");
+foreach (var environment in environmentPresets.Presets)
+{
+    Require(ScrollEnvironmentSeedDecoder.Decode(environment.SourceSeed) == environment.EnvironmentKey,
+        $"Environment decoder did not reproduce {environment.Name}");
+}
+Require(ScrollEnvironmentSeedDecoder.Decode(0x0001EF2F) == 0x2C7D,
+    "Environment decoder did not reproduce the observed mismatched enemy seed");
 var yanagiEnvironment = environmentPresets.Presets.Single(
     preset => preset.Enemies == "柳生宗矩／小海坊主／古笼火");
 Require(seedResolver.Matches(
@@ -88,6 +95,16 @@ Require(seedResolver.TryResolve(new ushort[] { 0x634C, 0xF03E }, out var resolve
     seedError ?? "Automatic/Ichinan seed search failed");
 Require(seedResolver.Matches(resolvedTerrainSeed, new ushort[] { 0x634C, 0xF03E }),
     "Resolved terrain seed did not reproduce the requested rules");
+Require(seedResolver.TryResolve(
+        new ushort[] { 0x634C, 0xF03E }, yanagiEnvironment.ExcludedSelectionKeys,
+        yanagiEnvironment.EnvironmentKey, out var resolvedJointSeed, out seedError),
+    seedError ?? "Joint rule/environment seed search failed");
+Require(seedResolver.Matches(
+        resolvedJointSeed, new ushort[] { 0x634C, 0xF03E },
+        yanagiEnvironment.ExcludedSelectionKeys)
+    && ScrollEnvironmentSeedDecoder.Matches(
+        resolvedJointSeed, yanagiEnvironment.EnvironmentKey),
+    "Joint seed did not reproduce both the requested rules and enemy environment");
 var customScrollVm = new ScrollViewModel(
     scrollPresets, scrollVariants, seedResolver, environmentPresets);
 customScrollVm.SetFromData(knownScroll);
@@ -103,7 +120,9 @@ Require(customScroll.RulePresetId == 0x0238
     && customScroll.RuleParameterCode == 0x132E29AA
     && customScroll.RuleFlags == 0x0F800084
     && customScroll.MissionVariant == 0x00004BAD
-    && seedResolver.Matches(customScroll.TerrainCode, new ushort[] { 0x634C, 0xF03E }),
+    && seedResolver.Matches(customScroll.TerrainCode, new ushort[] { 0x634C, 0xF03E })
+    && ScrollEnvironmentSeedDecoder.Matches(
+        customScroll.TerrainCode, yanagiEnvironment.EnvironmentKey),
     "Custom scroll header did not use the selected environment base and resolved terrain seed");
 customScrollVm.SetFromData(customScroll);
 Require(customScrollVm.UseCustomRules

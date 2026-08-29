@@ -99,11 +99,19 @@ public sealed class ScrollRuleSeedResolver
     }
 
     public bool TryResolve(IReadOnlyList<ushort> desiredKeys, out uint seed, out string? error)
-        => TryResolve(desiredKeys, Array.Empty<ushort>(), out seed, out error);
+        => TryResolve(desiredKeys, Array.Empty<ushort>(), null, out seed, out error);
 
     public bool TryResolve(
         IReadOnlyList<ushort> desiredKeys,
         IReadOnlyCollection<ushort> excludedKeys,
+        out uint seed,
+        out string? error)
+        => TryResolve(desiredKeys, excludedKeys, null, out seed, out error);
+
+    public bool TryResolve(
+        IReadOnlyList<ushort> desiredKeys,
+        IReadOnlyCollection<ushort> excludedKeys,
+        ushort? environmentKey,
         out uint seed,
         out string? error)
     {
@@ -146,7 +154,8 @@ public sealed class ScrollRuleSeedResolver
 
         var cacheKey = string.Join('-', desiredKeys.Select(key => key.ToString("X4", CultureInfo.InvariantCulture)))
             + "/" + string.Join('-', excluded.Order().Select(
-                key => key.ToString("X4", CultureInfo.InvariantCulture)));
+                key => key.ToString("X4", CultureInfo.InvariantCulture)))
+            + "/" + (environmentKey?.ToString("X4", CultureInfo.InvariantCulture) ?? "----");
         if (_cache.TryGetValue(cacheKey, out seed)) return true;
 
         var firstDrawKeys = excluded.Count == 0 ? _firstDrawKeys : BuildFirstDrawKeys(excluded);
@@ -168,6 +177,8 @@ public sealed class ScrollRuleSeedResolver
                     break;
                 }
                 var candidateSeed = (uint)raw;
+                if (environmentKey.HasValue
+                    && !ScrollEnvironmentSeedDecoder.Matches(candidateSeed, environmentKey.Value)) continue;
                 if (!MatchesCore(candidateSeed, desiredKeys, excluded, firstDrawKeys)) continue;
                 Interlocked.CompareExchange(ref found, candidateSeed, -1);
                 loopState.Stop();
@@ -177,7 +188,9 @@ public sealed class ScrollRuleSeedResolver
 
         if (found < 0)
         {
-            error = "该规则顺序无法由游戏的绘卷生成算法产生，请调整规则顺序或档位。";
+            error = environmentKey.HasValue
+                ? "该规则顺序与敌人组合无法由同一个绘卷种子产生，请调整规则顺序、档位或敌人组合。"
+                : "该规则顺序无法由游戏的绘卷生成算法产生，请调整规则顺序或档位。";
             return false;
         }
         seed = (uint)found;
