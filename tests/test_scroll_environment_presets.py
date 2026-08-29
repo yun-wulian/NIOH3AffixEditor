@@ -22,6 +22,7 @@ class ScrollEnvironmentPresetTests(unittest.TestCase):
             yanagi["enemy_name_hashes"],
         )
         self.assertEqual("地狱", by_enemies["鬼火／亡骸武者／乌鸦天狗"]["terrain_kind"])
+        self.assertTrue(all(row["enemy_name_hashes"] for row in rows))
 
 
 if __name__ == "__main__":
