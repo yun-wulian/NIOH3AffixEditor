@@ -16,6 +16,7 @@ public sealed class ScrollViewModel : ObservableObject
     private readonly ScrollRuleVariantTable _variantTable;
     private readonly ScrollRuleSeedResolver? _seedResolver;
     private readonly ScrollEnvironmentPresetTable _environmentTable;
+    private readonly ScrollEnemyCombinationTable _enemyCombinationTable;
     private readonly List<string> _allPresetOptions;
     private string _qualityText = "";
     private string _challengeCountText = "";
@@ -36,6 +37,11 @@ public sealed class ScrollViewModel : ObservableObject
     private string? _selectedCustomRule2 = NoRuleOption;
     private string? _selectedCustomRule3 = NoRuleOption;
     private string? _selectedCustomEnvironment = DefaultEnvironmentOption;
+    private string _enemyCombinationText = "";
+    private IReadOnlyList<string> _filteredEnemyCombinationOptions = Array.Empty<string>();
+    private string? _selectedEnemyCombinationOption;
+    private bool _isEnemyCombinationDropDownOpen;
+    private ScrollEnemyCombination? _selectedEnemyCombination;
     private string _customRuleStatusText = "选择具体规则后，应用时会离线搜索对应的地形种子。";
     private ScrollData? _lastCustomData;
     private string[] _lastCustomDisplays = Array.Empty<string>();
@@ -46,12 +52,14 @@ public sealed class ScrollViewModel : ObservableObject
         ScrollRulePresetTable presetTable,
         ScrollRuleVariantTable? variantTable = null,
         ScrollRuleSeedResolver? seedResolver = null,
-        ScrollEnvironmentPresetTable? environmentTable = null)
+        ScrollEnvironmentPresetTable? environmentTable = null,
+        ScrollEnemyCombinationTable? enemyCombinationTable = null)
     {
         _presetTable = presetTable ?? throw new ArgumentNullException(nameof(presetTable));
         _variantTable = variantTable ?? ScrollRuleVariantTable.Empty();
         _seedResolver = seedResolver;
         _environmentTable = environmentTable ?? ScrollEnvironmentPresetTable.Empty();
+        _enemyCombinationTable = enemyCombinationTable ?? ScrollEnemyCombinationTable.Empty();
         _allPresetOptions = presetTable.Options.ToList();
         _filteredRulePresetOptions = _allPresetOptions;
         CustomRuleOptions = new[] { NoRuleOption }.Concat(_variantTable.Options).ToList();
@@ -124,6 +132,54 @@ public sealed class ScrollViewModel : ObservableObject
     public string TerrainCodeText { get => _terrainCodeText; private set => SetProperty(ref _terrainCodeText, value); }
     public IReadOnlyList<string> CustomRuleOptions { get; }
     public IReadOnlyList<string> CustomEnvironmentOptions { get; }
+    public string EnemyCombinationText
+    {
+        get => _enemyCombinationText;
+        set
+        {
+            if (!SetProperty(ref _enemyCombinationText, value) || _isUpdating) return;
+            if (_selectedEnemyCombinationOption is not null
+                && !string.Equals(_selectedEnemyCombinationOption, value, StringComparison.OrdinalIgnoreCase))
+            {
+                _selectedEnemyCombinationOption = null;
+                _selectedEnemyCombination = null;
+                OnPropertyChanged(nameof(SelectedEnemyCombinationOption));
+            }
+            FilteredEnemyCombinationOptions = _enemyCombinationTable.Search(value);
+            IsEnemyCombinationDropDownOpen = FilteredEnemyCombinationOptions.Count > 0
+                && !_enemyCombinationTable.TryResolve(value, out _);
+        }
+    }
+    public IReadOnlyList<string> FilteredEnemyCombinationOptions
+    {
+        get => _filteredEnemyCombinationOptions;
+        private set => SetProperty(ref _filteredEnemyCombinationOptions, value);
+    }
+    public string? SelectedEnemyCombinationOption
+    {
+        get => _selectedEnemyCombinationOption;
+        set
+        {
+            if (!SetProperty(ref _selectedEnemyCombinationOption, value)
+                || !_enemyCombinationTable.TryResolve(value, out var combination)) return;
+            _selectedEnemyCombination = combination;
+            _isUpdating = true;
+            try
+            {
+                EnemyCombinationText = combination.DisplayName;
+                FilteredEnemyCombinationOptions = new[] { combination.DisplayName };
+                IsEnemyCombinationDropDownOpen = false;
+                CustomRuleStatusText = $"已选择敌人组合：{combination.EnemyNames}；种子 0x{combination.Seed:X8}。";
+            }
+            finally { _isUpdating = false; }
+        }
+    }
+    public bool IsEnemyCombinationDropDownOpen
+    {
+        get => _isEnemyCombinationDropDownOpen;
+        set => SetProperty(ref _isEnemyCombinationDropDownOpen, value);
+    }
+    public bool HasEnemyCombinations => _enemyCombinationTable.Count > 0;
     public bool HasCustomRuleOptions => CustomRuleOptions.Count > 1 && _seedResolver is not null;
     public bool UseCustomRules
     {
@@ -213,9 +269,21 @@ public sealed class ScrollViewModel : ObservableObject
                 flags = environment.Flags;
                 missionVariant = environment.MissionVariant;
             }
-            var resolved = environment is not null
-                ? _seedResolver.TryResolve(keys, environment, out var terrainSeed, out error)
-                : _seedResolver.TryResolve(keys, out terrainSeed, out error);
+            uint terrainSeed;
+            bool resolved;
+            if (_selectedEnemyCombination is not null)
+            {
+                terrainSeed = _selectedEnemyCombination.Seed;
+                resolved = _seedResolver.Matches(terrainSeed, keys);
+                if (!resolved)
+                    error = "该敌人组合的代表种子不会生成所选特殊规则。请更换敌人组合或规则。";
+            }
+            else
+            {
+                resolved = environment is not null
+                    ? _seedResolver.TryResolve(keys, environment, out terrainSeed, out error)
+                    : _seedResolver.TryResolve(keys, out terrainSeed, out error);
+            }
             if (!resolved)
                 return false;
 
@@ -230,12 +298,40 @@ public sealed class ScrollViewModel : ObservableObject
             FlagsText = $"0x{flags:X8}";
             MissionVariantText = $"0x{missionVariant:X8}";
             TerrainCodeText = $"0x{terrainSeed:X8}";
-            CustomRuleStatusText = environment is not null
+            CustomRuleStatusText = _selectedEnemyCombination is not null
+                ? $"已使用精确敌人组合：{_selectedEnemyCombination.EnemyNames}；种子 0x{terrainSeed:X8}。"
+                : environment is not null
                 ? environment.EnemyNameHashes.Count > 0
                     ? $"已解析联合种子 0x{terrainSeed:X8}；精确敌人组合：{environment.Enemies}。"
                     : $"已解析联合种子 0x{terrainSeed:X8}；环境分类：{environment.Enemies}（尚未精确验证）。"
                 : $"已解析地形种子 0x{terrainSeed:X8}。";
             return true;
+        }
+
+        if (_selectedEnemyCombination is not null)
+        {
+            if (_selectedPreset is not null)
+            {
+                data = new ScrollData(quality, challengeCount,
+                    _selectedPreset.PresetId, _selectedPreset.PresetCopyId,
+                    _selectedPreset.ParameterCode, _selectedPreset.Flags,
+                    _selectedPreset.MissionVariant, _selectedEnemyCombination.Seed);
+                CustomRuleStatusText = $"将敌人组合改为：{_selectedEnemyCombination.EnemyNames}。特殊规则会由新种子重新生成。";
+                return true;
+            }
+            if (_currentData is not null)
+            {
+                data = _currentData with
+                {
+                    Quality = quality,
+                    ChallengeCount = challengeCount,
+                    TerrainCode = _selectedEnemyCombination.Seed,
+                };
+                CustomRuleStatusText = $"将敌人组合改为：{_selectedEnemyCombination.EnemyNames}。特殊规则会由新种子重新生成。";
+                return true;
+            }
+            error = "请先刷新当前绘卷或选择任务预设，再应用敌人组合。";
+            return false;
         }
 
         if (_selectedPreset is not null)
