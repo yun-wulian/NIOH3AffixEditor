@@ -41,6 +41,7 @@
   <ItemGroup>
     <Compile Remove="Nioh3AffixCollector\**\*.cs" />
     <Compile Remove="tests\**\*.cs" />
+    <Compile Remove="tools\ScrollEnemyCatalogBuilder\**\*.cs" />
     <Page Remove="Nioh3AffixCollector\**\*.xaml" />
     <ApplicationDefinition Remove="Nioh3AffixCollector\**\*.xaml" />
     <EmbeddedResource Remove="Nioh3AffixCollector\**\*" />
