@@ -72,6 +72,20 @@ var environmentPresets = ScrollEnvironmentPresetTable.LoadDefault();
 Require(environmentPresets.Options.Count == 13, "Scroll environment presets did not load");
 var enemyCombinations = ScrollEnemyCombinationTable.LoadDefault();
 Require(enemyCombinations.Count == 137022, "Complete enemy-combination catalog did not load");
+const string rankedEnemyCsv = """
+seed,enemy1,enemy2,enemy3,hash1,hash2,hash3
+0x00000003,甲,乙,目标,0x1,0x2,0x3
+0x00000002,甲,目标,,0x1,0x3,0x0
+0x00000001,目标,甲,,0x3,0x1,0x0
+0x00000004,甲,目标,乙,0x1,0x3,0x2
+""";
+var rankedEnemyTable = ScrollEnemyCombinationTable.LoadFromCsv(new StringReader(rankedEnemyCsv));
+var rankedEnemyOptions = rankedEnemyTable.Search("目标", 10);
+Require(rankedEnemyOptions[0].StartsWith("目标／甲", StringComparison.Ordinal)
+    && rankedEnemyOptions[1].StartsWith("甲／目标", StringComparison.Ordinal)
+    && rankedEnemyOptions[2].EndsWith("(0x00000004)", StringComparison.Ordinal)
+    && rankedEnemyOptions[3].EndsWith("(0x00000003)", StringComparison.Ordinal),
+    "Enemy search did not rank fewer enemies and earlier matches first");
 var yanagiOptions = enemyCombinations.Search("柳生宗矩 小海坊主 古笼火");
 var yanagiOption = yanagiOptions.Single();
 Require(enemyCombinations.TryResolve(yanagiOption, out var yanagiCombination),
