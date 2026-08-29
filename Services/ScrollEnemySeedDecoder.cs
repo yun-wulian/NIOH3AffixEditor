@@ -6,7 +6,7 @@ using System.Text;
 namespace Nioh3AffixEditor.Services;
 
 /// <summary>
-/// Offline reproduction of the group-1 enemy decisions made by
+/// Offline reproduction of all three enemy-decision branches made by
 /// Nioh3.exe+0x1029440. All lookup data is embedded from game archives.
 /// </summary>
 public sealed class ScrollEnemySeedDecoder
@@ -15,6 +15,7 @@ public sealed class ScrollEnemySeedDecoder
         "Nioh3AffixEditor.Resources.scroll_enemy_tables.csv";
     private const uint Multiplier = 0x10DCD;
     private const uint SeedMask = 0x0FFFFFFF;
+    private const int GroupZeroAlternatePoolThreshold = 2000;
 
     private sealed record Candidate(
         uint EnemyId,
@@ -105,9 +106,33 @@ public sealed class ScrollEnemySeedDecoder
     }
 
     public bool TryDecodeNameHashes(uint seed, int category, out HashSet<uint> hashes)
+        => TryDecodeNameHashesCore(seed, category, out hashes, out _);
+
+    /// <summary>
+    /// Reproduces the three names shown by the scroll UI. The game sorts by
+    /// name hash, deduplicates, stably promotes kind-4/5 entries, then takes 3.
+    /// </summary>
+    public bool TryDecodeDisplayedNameHashes(uint seed, int category, out uint[] hashes)
+    {
+        hashes = Array.Empty<uint>();
+        if (!TryDecodeNameHashesCore(seed, category, out var all, out var special)) return false;
+        hashes = all.OrderBy(hash => special.Contains(hash) ? 0 : 1)
+            .ThenBy(hash => hash)
+            .Take(3)
+            .ToArray();
+        return true;
+    }
+
+    private bool TryDecodeNameHashesCore(
+        uint seed,
+        int category,
+        out HashSet<uint> hashes,
+        out HashSet<uint> specialHashes)
     {
         hashes = new HashSet<uint>();
-        if (!TryDecodeEnvironmentRows(seed, out var low, out var high) || low[0x29] != 1)
+        specialHashes = new HashSet<uint>();
+        if (!TryDecodeEnvironmentRows(seed, out var low, out var high)
+            || low[0x29] is not 0 and not 1 and not 2)
             return false;
 
         var categoryBit = category - 1;
@@ -126,13 +151,46 @@ public sealed class ScrollEnemySeedDecoder
         if (stageCount < 0) stageCount = budgets.Length;
         var random = new GameRandom(seed & SeedMask);
 
-        for (var stage = stageCount - 1; stage >= 0; stage--)
+        if (low[0x29] == 0)
+        {
+            var primary = eligible.Where(candidate => candidate.Kind == 5).ToList();
+            var alternate = eligible.Where(candidate => candidate.Kind == 4).ToList();
+            for (var stage = stageCount - 1; stage >= 0; stage--)
+            {
+                List<Candidate> pool;
+                if (stage == stageCount - 1) pool = primary;
+                else if (primary.Count == 0) pool = alternate;
+                else
+                {
+                    var roll = Math.Min((int)(random.NextFloat() * 10000f), 9999);
+                    pool = roll < GroupZeroAlternatePoolThreshold ? alternate : primary;
+                }
+                var selected = FillGroupZeroBudget(ref random, pool, budgets[stage]);
+                foreach (var candidate in selected)
+                {
+                    Capture(hashes, specialHashes, candidate);
+                    pool.Remove(candidate);
+                    if (candidate.RelationGroup == 0) continue;
+                    primary.RemoveAll(item => item.RelationGroup == candidate.RelationGroup);
+                    alternate.RemoveAll(item => item.RelationGroup == candidate.RelationGroup);
+                }
+            }
+            return true;
+        }
+
+        var environmentGroup = low[0x29];
+        var firstStageIndex = environmentGroup == 1 ? stageCount - 1 : 0;
+        var lastStageIndex = environmentGroup == 1 ? 0 : stageCount - 1;
+        var stageStep = environmentGroup == 1 ? -1 : 1;
+        for (var stage = firstStageIndex;
+            environmentGroup == 1 ? stage >= lastStageIndex : stage <= lastStageIndex;
+            stage += stageStep)
         {
             var budget = budgets[stage];
             var selected = new List<Candidate>();
             var working = generic.ToArray();
-            var firstStage = stage == stageCount - 1;
-            if (!firstStage)
+            var firstStage = environmentGroup == 1 && stage == stageCount - 1;
+            if (environmentGroup == 2 || !firstStage)
             {
                 var forced = RandomAffordable(ref random, type13, budget);
                 if (forced is not null)
@@ -140,30 +198,22 @@ public sealed class ScrollEnemySeedDecoder
                     selected.Add(forced);
                     budget -= forced.Cost;
                 }
+                // This draw supplies the exact replacement for every kind-0/2
+                // slot. Repeated slots preserve the anchor's runtime weight.
+                // It is not emitted directly and consumes no group budget.
                 var anchor = RandomAffordable(ref random, type02, budget);
                 if (anchor is not null)
                 {
-                    AddHash(hashes, anchor);
-                    budget -= anchor.Cost;
-                    if (anchor.RelationGroup != 0)
+                    for (var index = 0; index < working.Length; index++)
                     {
-                        var related = generic.Where(candidate => !ReferenceEquals(candidate, anchor)
-                            && candidate.RelationGroup == anchor.RelationGroup).ToArray();
-                        if (related.Length > 0)
-                        {
-                            var replacement = 0;
-                            for (var index = 0; index < working.Length; index++)
-                            {
-                                if (working[index].Kind is not 0 and not 2) continue;
-                                working[index] = related[replacement++ % related.Length];
-                            }
-                        }
+                        if (working[index].Kind is not 0 and not 2) continue;
+                        working[index] = anchor;
                     }
                 }
             }
             FillBudget(ref random, selected, firstStage ? bosses : working, budget,
                 firstStage, low[0x2A + stage], generic);
-            foreach (var candidate in selected) AddHash(hashes, candidate);
+            foreach (var candidate in selected) Capture(hashes, specialHashes, candidate);
         }
         return true;
     }
@@ -223,12 +273,13 @@ public sealed class ScrollEnemySeedDecoder
         IReadOnlyList<Candidate> generic)
     {
         var localState = (uint)Math.Min((int)(random.NextFloat() * 65536f), 65535);
+        var preferLargestCount = preferLargest ? 1 : 0;
         while (budget > 0f)
         {
             var eligible = candidates.Where(candidate => candidate.Cost <= budget).ToArray();
             if (eligible.Length == 0) break;
             localState = unchecked(localState * Multiplier + 1);
-            if (preferLargest)
+            if (preferLargestCount == 1)
             {
                 var largest = eligible.Max(candidate => candidate.Cost);
                 eligible = eligible.Where(candidate => candidate.Cost == largest).ToArray();
@@ -236,6 +287,7 @@ public sealed class ScrollEnemySeedDecoder
             var chosen = eligible[(localState >> 16) % (uint)eligible.Length];
             selected.Add(chosen);
             budget -= chosen.Cost;
+            if (preferLargestCount > 0) preferLargestCount--;
         }
         if (relatedCount <= 0) return;
         var ordinary = selected.Where(candidate => candidate.Kind is not 4 and not 5).ToArray();
@@ -251,6 +303,42 @@ public sealed class ScrollEnemySeedDecoder
         for (var index = 0; index < relatedCount; index++) selected.Add(related[index % related.Count]);
     }
 
+    private static List<Candidate> FillGroupZeroBudget(
+        ref GameRandom random,
+        IReadOnlyList<Candidate> candidates,
+        float budget)
+    {
+        var localState = (uint)Math.Min((int)(random.NextFloat() * 65536f), 65535);
+        var selected = new List<Candidate>();
+        var preferLargest = true;
+        while (budget > 0f)
+        {
+            var eligible = candidates.Where(candidate => candidate.Cost <= budget).ToArray();
+            if (eligible.Length == 0) break;
+            localState = unchecked(localState * Multiplier + 1);
+            if (preferLargest)
+            {
+                var largest = eligible.Max(candidate => candidate.Cost);
+                eligible = eligible.Where(candidate => candidate.Cost == largest).ToArray();
+                preferLargest = false;
+            }
+            var chosen = eligible[(localState >> 16) % (uint)eligible.Length];
+            selected.Add(chosen);
+            budget -= chosen.Cost;
+        }
+        return selected;
+    }
+
+    private static void Capture(
+        HashSet<uint> hashes,
+        HashSet<uint> specialHashes,
+        Candidate candidate)
+    {
+        if (candidate.NameHash == 0) return;
+        hashes.Add(candidate.NameHash);
+        if (candidate.Kind is 4 or 5) specialHashes.Add(candidate.NameHash);
+    }
+
     private static void Shuffle(List<Candidate> items, uint seed)
     {
         var random = new Mt19937(seed);
@@ -259,11 +347,6 @@ public sealed class ScrollEnemySeedDecoder
             var selected = random.Uniform(index + 1);
             if (selected != index) (items[index], items[selected]) = (items[selected], items[index]);
         }
-    }
-
-    private static void AddHash(HashSet<uint> hashes, Candidate candidate)
-    {
-        if (candidate.NameHash != 0) hashes.Add(candidate.NameHash);
     }
 
     private struct GameRandom(uint state)
