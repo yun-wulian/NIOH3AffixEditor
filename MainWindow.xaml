@@ -564,6 +564,19 @@
                               Text="{Binding RulePresetText, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,10" />
 
+                    <TextBlock Text="精确敌人组合（输入敌人名搜索）" Foreground="#666" Margin="0,0,0,2" />
+                    <ComboBox Style="{StaticResource VirtualizedSearchComboBox}"
+                              ItemsSource="{Binding FilteredEnemyCombinationOptions}"
+                              IsDropDownOpen="{Binding IsEnemyCombinationDropDownOpen}"
+                              IsEditable="True"
+                              IsEnabled="{Binding HasEnemyCombinations}"
+                              SelectedItem="{Binding SelectedEnemyCombinationOption, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                              IsTextSearchEnabled="False"
+                              StaysOpenOnEdit="True"
+                              MaxDropDownHeight="360"
+                              Text="{Binding EnemyCombinationText, UpdateSourceTrigger=PropertyChanged}"
+                              Margin="0,0,0,10" />
+
                     <CheckBox Content="自定义具体规则／对象"
                               IsChecked="{Binding UseCustomRules}"
                               IsEnabled="{Binding HasCustomRuleOptions}"
