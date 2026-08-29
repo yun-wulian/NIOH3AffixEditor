@@ -95,6 +95,9 @@
     <EmbeddedResource Include="Resources\scroll_enemy_tables.csv"
                       LogicalName="Nioh3AffixEditor.Resources.scroll_enemy_tables.csv"
                       Condition="Exists('Resources\scroll_enemy_tables.csv')" />
+    <EmbeddedResource Include="Resources\scroll_enemy_combinations.csv"
+                      LogicalName="Nioh3AffixEditor.Resources.scroll_enemy_combinations.csv"
+                      Condition="Exists('Resources\scroll_enemy_combinations.csv')" />
   </ItemGroup>
 
   <!-- Copy native DLL to output directory for development (not for publish) -->
