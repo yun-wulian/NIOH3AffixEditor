@@ -6,7 +6,14 @@ namespace Nioh3AffixEditor.ViewModels;
 
 public sealed class ScrollViewModel : ObservableObject
 {
+    private const string NoRuleOption = "（无）";
+    private const ushort CustomPresetId = 0x01C6;
+    private const uint CustomParameterCode = 0x132E29AA;
+    private const uint CustomFlags = 0x0F800080;
+    private const uint CustomMissionVariant = 0x000044DE;
     private readonly ScrollRulePresetTable _presetTable;
+    private readonly ScrollRuleVariantTable _variantTable;
+    private readonly ScrollRuleSeedResolver? _seedResolver;
     private readonly List<string> _allPresetOptions;
     private string _qualityText = "";
     private string _challengeCountText = "";
@@ -22,14 +29,27 @@ public sealed class ScrollViewModel : ObservableObject
     private string _missionVariantText = "-";
     private string _terrainCodeText = "-";
     private ScrollRulePreset? _selectedPreset;
+    private bool _useCustomRules;
+    private string? _selectedCustomRule1;
+    private string? _selectedCustomRule2 = NoRuleOption;
+    private string? _selectedCustomRule3 = NoRuleOption;
+    private string _customRuleStatusText = "选择具体规则后，应用时会离线搜索对应的地形种子。";
+    private ScrollData? _lastCustomData;
+    private string[] _lastCustomDisplays = Array.Empty<string>();
     private ScrollData? _currentData;
     private bool _isUpdating;
 
-    public ScrollViewModel(ScrollRulePresetTable presetTable)
+    public ScrollViewModel(
+        ScrollRulePresetTable presetTable,
+        ScrollRuleVariantTable? variantTable = null,
+        ScrollRuleSeedResolver? seedResolver = null)
     {
         _presetTable = presetTable ?? throw new ArgumentNullException(nameof(presetTable));
+        _variantTable = variantTable ?? ScrollRuleVariantTable.Empty();
+        _seedResolver = seedResolver;
         _allPresetOptions = presetTable.Options.ToList();
         _filteredRulePresetOptions = _allPresetOptions;
+        CustomRuleOptions = new[] { NoRuleOption }.Concat(_variantTable.Options).ToList();
     }
 
     public string QualityText { get => _qualityText; set => SetProperty(ref _qualityText, value); }
@@ -66,6 +86,7 @@ public sealed class ScrollViewModel : ObservableObject
             if (!SetProperty(ref _selectedRulePresetOption, value) || string.IsNullOrWhiteSpace(value)) return;
             if (!_presetTable.TryResolve(value, out var preset)) return;
             _selectedPreset = preset;
+            UseCustomRules = false;
             _isUpdating = true;
             try
             {
@@ -94,6 +115,23 @@ public sealed class ScrollViewModel : ObservableObject
     public string FlagsText { get => _flagsText; private set => SetProperty(ref _flagsText, value); }
     public string MissionVariantText { get => _missionVariantText; private set => SetProperty(ref _missionVariantText, value); }
     public string TerrainCodeText { get => _terrainCodeText; private set => SetProperty(ref _terrainCodeText, value); }
+    public IReadOnlyList<string> CustomRuleOptions { get; }
+    public bool HasCustomRuleOptions => CustomRuleOptions.Count > 1 && _seedResolver is not null;
+    public bool UseCustomRules
+    {
+        get => _useCustomRules;
+        set
+        {
+            if (!SetProperty(ref _useCustomRules, value)) return;
+            CustomRuleStatusText = value
+                ? "自定义规则使用已验证的基础任务头部，出现敌人和关联地形也会随种子改变。"
+                : "选择具体规则后，应用时会离线搜索对应的地形种子。";
+        }
+    }
+    public string? SelectedCustomRule1 { get => _selectedCustomRule1; set => SetProperty(ref _selectedCustomRule1, value); }
+    public string? SelectedCustomRule2 { get => _selectedCustomRule2; set => SetProperty(ref _selectedCustomRule2, value); }
+    public string? SelectedCustomRule3 { get => _selectedCustomRule3; set => SetProperty(ref _selectedCustomRule3, value); }
+    public string CustomRuleStatusText { get => _customRuleStatusText; private set => SetProperty(ref _customRuleStatusText, value); }
 
     public bool TryToData(out ScrollData data, out string? error)
     {
@@ -108,6 +146,54 @@ public sealed class ScrollViewModel : ObservableObject
         {
             error = "Invalid Scroll Challenge Count.";
             return false;
+        }
+
+        if (UseCustomRules)
+        {
+            if (_seedResolver is null)
+            {
+                error = "绘卷规则种子解析器不可用。";
+                return false;
+            }
+            var selected = new[] { SelectedCustomRule1, SelectedCustomRule2, SelectedCustomRule3 };
+            var keys = new List<ushort>();
+            var displays = new List<string>();
+            var reachedEmpty = false;
+            foreach (var option in selected)
+            {
+                if (string.IsNullOrWhiteSpace(option) || option == NoRuleOption)
+                {
+                    reachedEmpty = true;
+                    continue;
+                }
+                if (reachedEmpty)
+                {
+                    error = "自定义规则必须从规则 1 开始连续选择，不能留空中间槽位。";
+                    return false;
+                }
+                if (!_variantTable.TryResolve(option, out var variant) || !variant.Selectable)
+                {
+                    error = $"无法解析自定义规则：{option}";
+                    return false;
+                }
+                keys.Add(variant.SelectionKey);
+                displays.Add(variant.Display);
+            }
+            if (!_seedResolver.TryResolve(keys, out var terrainSeed, out error)) return false;
+
+            data = new ScrollData(quality, challengeCount, CustomPresetId, CustomPresetId,
+                CustomParameterCode, CustomFlags, CustomMissionVariant, terrainSeed);
+            _lastCustomData = data;
+            _lastCustomDisplays = displays.ToArray();
+            Rule1Text = displays.ElementAtOrDefault(0) ?? "无";
+            Rule2Text = displays.ElementAtOrDefault(1) ?? "无";
+            Rule3Text = displays.ElementAtOrDefault(2) ?? "无";
+            ParameterCodeText = $"0x{CustomParameterCode:X8}";
+            FlagsText = $"0x{CustomFlags:X8}";
+            MissionVariantText = $"0x{CustomMissionVariant:X8}";
+            TerrainCodeText = $"0x{terrainSeed:X8}";
+            CustomRuleStatusText = $"已解析地形种子 0x{terrainSeed:X8}。";
+            return true;
         }
 
         if (_selectedPreset is not null)
@@ -132,10 +218,40 @@ public sealed class ScrollViewModel : ObservableObject
     public void SetFromData(ScrollData data)
     {
         _currentData = data;
+        if (_lastCustomData is not null && HasSameRuleHeader(_lastCustomData, data))
+        {
+            _selectedPreset = null;
+            _isUpdating = true;
+            try
+            {
+                QualityText = data.Quality.ToString();
+                ChallengeCountText = data.ChallengeCount.ToString();
+                _selectedRulePresetOption = null;
+                OnPropertyChanged(nameof(SelectedRulePresetOption));
+                RulePresetText = "自定义具体规则";
+                Rule1Text = _lastCustomDisplays.ElementAtOrDefault(0) ?? "无";
+                Rule2Text = _lastCustomDisplays.ElementAtOrDefault(1) ?? "无";
+                Rule3Text = _lastCustomDisplays.ElementAtOrDefault(2) ?? "无";
+                ParameterCodeText = $"0x{data.RuleParameterCode:X8}";
+                FlagsText = $"0x{data.RuleFlags:X8}";
+                MissionVariantText = $"0x{data.MissionVariant:X8}";
+                TerrainCodeText = $"0x{data.TerrainCode:X8}";
+                UseCustomRules = true;
+                CustomRuleStatusText = $"游戏内头部已刷新：地形种子 0x{data.TerrainCode:X8}。";
+                FilteredRulePresetOptions = _allPresetOptions;
+                IsRulePresetDropDownOpen = false;
+            }
+            finally
+            {
+                _isUpdating = false;
+            }
+            return;
+        }
         var preset = _presetTable.FindExact(
             data.RulePresetId, data.RulePresetCopyId, data.RuleParameterCode, data.RuleFlags,
             data.MissionVariant, data.TerrainCode);
         _selectedPreset = preset;
+        UseCustomRules = false;
         _isUpdating = true;
         try
         {
@@ -180,6 +296,14 @@ public sealed class ScrollViewModel : ObservableObject
         MissionVariantText = $"0x{preset.MissionVariant:X8}";
         TerrainCodeText = $"0x{preset.TerrainCode:X8}";
     }
+
+    private static bool HasSameRuleHeader(ScrollData left, ScrollData right)
+        => left.RulePresetId == right.RulePresetId
+            && left.RulePresetCopyId == right.RulePresetCopyId
+            && left.RuleParameterCode == right.RuleParameterCode
+            && left.RuleFlags == right.RuleFlags
+            && left.MissionVariant == right.MissionVariant
+            && left.TerrainCode == right.TerrainCode;
 
     private void UpdateFilteredOptions(string? input)
     {

@@ -60,6 +60,46 @@ Require(preservedScroll.Quality == 4
     && preservedScroll.TerrainCode == unknownScroll.TerrainCode,
     "Editing scroll basics overwrote an unknown special-rule header");
 
+var scrollVariants = ScrollRuleVariantTable.LoadDefault();
+Require(scrollVariants.Options.Count == 208, "Parameterized scroll-rule variants did not load");
+Require(scrollVariants.TryResolve("自动发动（斥风符）60秒", out var automaticVariant)
+    && automaticVariant.SelectionKey == 0x634C, "Automatic activation target did not resolve");
+Require(scrollVariants.TryResolve("一难横行（手甲钩）+50%", out var ichinanVariant)
+    && ichinanVariant.SelectionKey == 0xF03E, "Ichinan target did not resolve");
+var seedResolver = ScrollRuleSeedResolver.LoadDefault();
+Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not load");
+Require(seedResolver.Matches(0x0785446C, new ushort[] { 0x2141 }),
+    "Known preferred-drop seed did not reproduce the game result");
+Require(seedResolver.TryResolve(new ushort[] { 0x2141 }, out var preferredDropSeed, out var seedError)
+    && seedResolver.Matches(preferredDropSeed, new ushort[] { 0x2141 }),
+    seedError ?? "Preferred-drop seed search failed");
+Require(seedResolver.Matches(0x02C4F15C, new ushort[] { 0x634C, 0xF03E }),
+    "Known automatic/Ichinan seed did not reproduce the game result");
+Require(seedResolver.TryResolve(new ushort[] { 0x634C, 0xF03E }, out var resolvedTerrainSeed, out seedError),
+    seedError ?? "Automatic/Ichinan seed search failed");
+Require(seedResolver.Matches(resolvedTerrainSeed, new ushort[] { 0x634C, 0xF03E }),
+    "Resolved terrain seed did not reproduce the requested rules");
+var customScrollVm = new ScrollViewModel(scrollPresets, scrollVariants, seedResolver);
+customScrollVm.SetFromData(knownScroll);
+customScrollVm.UseCustomRules = true;
+customScrollVm.SelectedCustomRule1 = automaticVariant.Display;
+customScrollVm.SelectedCustomRule2 = ichinanVariant.Display;
+customScrollVm.SelectedCustomRule3 = "（无）";
+Require(customScrollVm.TryToData(out var customScroll, out scrollError),
+    scrollError ?? "Custom scroll rules did not build");
+Require(customScroll.RulePresetId == 0x01C6
+    && customScroll.RulePresetCopyId == 0x01C6
+    && customScroll.RuleParameterCode == 0x132E29AA
+    && customScroll.RuleFlags == 0x0F800080
+    && customScroll.MissionVariant == 0x000044DE
+    && seedResolver.Matches(customScroll.TerrainCode, new ushort[] { 0x634C, 0xF03E }),
+    "Custom scroll header did not use the verified neutral base and resolved terrain seed");
+customScrollVm.SetFromData(customScroll);
+Require(customScrollVm.UseCustomRules
+    && customScrollVm.Rule1Text == automaticVariant.Display
+    && customScrollVm.Rule2Text == ichinanVariant.Display,
+    "Refresh lost the just-generated custom rule selection");
+
 var armorDisplay = items.FormatForDisplay(armorId);
 var weaponDisplay = items.FormatForDisplay(weaponId);
 Require(armorDisplay == "54315", $"Unexpected resource-free armor display: {armorDisplay}");
@@ -171,7 +211,7 @@ if (args.Contains("--live-update", StringComparer.OrdinalIgnoreCase))
     }
 }
 
-Console.WriteLine($"PASS version={applicationVersion} embeddedNameTables={embeddedNameTableCount} resourceFreeOptions=0 filteredRefreshes={filteredCollectionNotifications} updateParser=pass cacheFallback=pass liveRemote={liveRemoteVersion ?? "not-run"}");
+Console.WriteLine($"PASS version={applicationVersion} embeddedNameTables={embeddedNameTableCount} scrollSeed=0x{resolvedTerrainSeed:X8} resourceFreeOptions=0 filteredRefreshes={filteredCollectionNotifications} updateParser=pass cacheFallback=pass liveRemote={liveRemoteVersion ?? "not-run"}");
 
 sealed class FakeAffixEngine(EquipmentData equipment) : IAffixEngine
 {

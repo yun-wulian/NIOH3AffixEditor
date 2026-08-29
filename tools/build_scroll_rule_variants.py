@@ -19,6 +19,7 @@ from dump_affix_names import load_archive_entry, load_simplified_chinese_localiz
 
 DEFAULT_ARCHIVE_DIR = Path(r"D:\SteamLibrary\steamapps\common\Nioh3\archive")
 DEFAULT_CSV = ROOT / "Resources" / "scroll_rule_variants.csv"
+DEFAULT_CANDIDATE_CSV = ROOT / "Resources" / "scroll_rule_candidates.csv"
 DEFAULT_AUDIT = ROOT / "tools" / "generated" / "scroll_rule_variants.json"
 
 AUTO_HASH = 0x034BA650
@@ -38,6 +39,11 @@ CSV_FIELDS = (
     "raw_max",
     "subtype",
     "selectable",
+)
+CANDIDATE_FIELDS = (
+    "rule_id", "selection_key", "rank_delta",
+    "weight1", "weight2", "weight3", "weight4", "weight5",
+    "conflict_key1", "conflict_key2", "enabled",
 )
 
 
@@ -165,15 +171,60 @@ def write_csv(path: Path, rows: list[dict]) -> None:
             writer.writerow(row)
 
 
+def build_candidate_rows(archive_dir: Path) -> list[dict]:
+    rules, _ = load_archive_entry(archive_dir, "archive_03.bin", 1116)
+    conflict_table, _ = load_archive_entry(archive_dir, "archive_03.bin", 582)
+    active_conflicts = {
+        struct.unpack_from("<H", row, 0x08)[0]
+        for row in records(conflict_table, 0x18)
+        if (row[0x0C] & 1) != 0
+    }
+    result: list[dict] = []
+    for row in records(rules, 0x38):
+        weights = struct.unpack_from("<5H", row, 0x22)
+        conflicts = struct.unpack_from("<2H", row, 0x2C)
+        result.append(
+            {
+                "rule_id": struct.unpack_from("<H", row, 0x00)[0],
+                "selection_key": struct.unpack_from("<H", row, 0x20)[0],
+                "rank_delta": struct.unpack_from("<f", row, 0x14)[0],
+                **{f"weight{index + 1}": value for index, value in enumerate(weights)},
+                "conflict_key1": conflicts[0] if conflicts[0] in active_conflicts else 0,
+                "conflict_key2": conflicts[1] if conflicts[1] in active_conflicts else 0,
+                "enabled": (row[0x36] & 1) != 0,
+            }
+        )
+    if len(result) != 301:
+        raise BuildError(f"unexpected Entry 1116 candidate count: {len(result)}")
+    return result
+
+
+def write_candidate_csv(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=CANDIDATE_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        for source in rows:
+            row = dict(source)
+            for field in ("rule_id", "selection_key", "conflict_key1", "conflict_key2"):
+                row[field] = f"0x{source[field]:04X}"
+            row["rank_delta"] = f"{source['rank_delta']:g}"
+            row["enabled"] = "true" if source["enabled"] else "false"
+            writer.writerow(row)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build parameterized scroll-rule variants")
     parser.add_argument("--archive-dir", type=Path, default=DEFAULT_ARCHIVE_DIR)
     parser.add_argument("--csv-out", type=Path, default=DEFAULT_CSV)
+    parser.add_argument("--candidate-csv-out", type=Path, default=DEFAULT_CANDIDATE_CSV)
     parser.add_argument("--audit-out", type=Path, default=DEFAULT_AUDIT)
     args = parser.parse_args()
     try:
         rows = build_rows(args.archive_dir)
+        candidates = build_candidate_rows(args.archive_dir)
         write_csv(args.csv_out, rows)
+        write_candidate_csv(args.candidate_csv_out, candidates)
         args.audit_out.parent.mkdir(parents=True, exist_ok=True)
         args.audit_out.write_text(
             json.dumps(rows, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -186,6 +237,7 @@ def main() -> int:
     )}
     print(f"built {len(rows)} variants: {counts}")
     print(f"csv: {args.csv_out}")
+    print(f"candidates: {args.candidate_csv_out}")
     print(f"audit: {args.audit_out}")
     return 0
 

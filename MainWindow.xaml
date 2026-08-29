@@ -564,6 +564,27 @@
                               Text="{Binding RulePresetText, UpdateSourceTrigger=PropertyChanged}"
                               Margin="0,0,0,10" />
 
+                    <CheckBox Content="自定义具体规则／对象"
+                              IsChecked="{Binding UseCustomRules}"
+                              IsEnabled="{Binding HasCustomRuleOptions}"
+                              Margin="0,0,0,6" />
+                    <StackPanel IsEnabled="{Binding UseCustomRules}">
+                        <TextBlock Text="自定义规则 1" Foreground="#666" Margin="0,0,0,2" />
+                        <ComboBox ItemsSource="{Binding CustomRuleOptions}"
+                                  SelectedItem="{Binding SelectedCustomRule1, Mode=TwoWay}"
+                                  IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
+                        <TextBlock Text="自定义规则 2" Foreground="#666" Margin="0,0,0,2" />
+                        <ComboBox ItemsSource="{Binding CustomRuleOptions}"
+                                  SelectedItem="{Binding SelectedCustomRule2, Mode=TwoWay}"
+                                  IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
+                        <TextBlock Text="自定义规则 3" Foreground="#666" Margin="0,0,0,2" />
+                        <ComboBox ItemsSource="{Binding CustomRuleOptions}"
+                                  SelectedItem="{Binding SelectedCustomRule3, Mode=TwoWay}"
+                                  IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding CustomRuleStatusText}" Foreground="#888"
+                               TextWrapping="Wrap" Margin="0,0,0,10" />
+
                     <TextBlock Text="规则 1" Foreground="#666" />
                     <TextBlock Text="{Binding Rule1Text}" TextWrapping="Wrap" Margin="0,0,0,6" />
                     <TextBlock Text="规则 2" Foreground="#666" />

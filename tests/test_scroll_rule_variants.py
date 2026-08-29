@@ -38,6 +38,17 @@ class ScrollRuleVariantTests(unittest.TestCase):
             self.skipTest("unpacked game archive is not installed")
         rows = builder.build_rows(builder.DEFAULT_ARCHIVE_DIR)
         self.assertEqual(232, len(rows))
+        candidates = builder.build_candidate_rows(builder.DEFAULT_ARCHIVE_DIR)
+        self.assertEqual(301, len(candidates))
+
+    def test_committed_candidate_table_has_runtime_order(self):
+        path = ROOT / "Resources" / "scroll_rule_candidates.csv"
+        with path.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual(301, len(rows))
+        by_key = {row["selection_key"]: row for row in rows}
+        self.assertEqual("0x0525", by_key["0x634C"]["rule_id"])
+        self.assertEqual("3", by_key["0x634C"]["rank_delta"])
 
 
 if __name__ == "__main__":
