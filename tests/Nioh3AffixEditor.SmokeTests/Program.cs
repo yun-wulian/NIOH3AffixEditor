@@ -148,8 +148,15 @@ var customScrollVm = new ScrollViewModel(
     scrollPresets, scrollVariants, seedResolver, environmentPresets);
 customScrollVm.SetFromData(knownScroll);
 customScrollVm.UseCustomRules = true;
+Require(customScrollVm.CustomRule1Options.Contains(automaticVariant.Display),
+    "Compatible first-rule list omitted automatic activation");
 customScrollVm.SelectedCustomRule1 = automaticVariant.Display;
+Require(customScrollVm.CustomRule2Options.Contains(ichinanVariant.Display)
+    && !customScrollVm.CustomRule2Options.Contains(automaticVariant.Display),
+    "Second-rule list did not apply direction, duplicate, and conflict filtering");
 customScrollVm.SelectedCustomRule2 = ichinanVariant.Display;
+Require(customScrollVm.CustomRule3Options.Contains("（无）"),
+    "Third-rule list did not expose termination when the rank budget reached zero");
 customScrollVm.SelectedCustomRule3 = "（无）";
 Require(customScrollVm.TryToData(out var customScroll, out scrollError),
     scrollError ?? "Custom scroll rules did not build");

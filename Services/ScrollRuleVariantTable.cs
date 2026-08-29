@@ -95,6 +95,11 @@ public sealed class ScrollRuleVariantTable
             && _byDisplay.TryGetValue(display.Trim(), out variant!);
     }
 
+    public IReadOnlyList<string> GetOptions(IReadOnlySet<ushort> selectionKeys)
+        => Variants.Where(item => item.Selectable && selectionKeys.Contains(item.SelectionKey))
+            .Select(item => item.Display)
+            .ToArray();
+
     private static bool TryUInt16(string text, out ushort value)
     {
         var trimmed = text.Trim();

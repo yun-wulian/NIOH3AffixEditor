@@ -33,6 +33,9 @@ public sealed class ScrollViewModel : ObservableObject
     private string _terrainCodeText = "-";
     private ScrollRulePreset? _selectedPreset;
     private bool _useCustomRules;
+    private IReadOnlyList<string> _customRule1Options = Array.Empty<string>();
+    private IReadOnlyList<string> _customRule2Options = Array.Empty<string>();
+    private IReadOnlyList<string> _customRule3Options = Array.Empty<string>();
     private string? _selectedCustomRule1;
     private string? _selectedCustomRule2 = NoRuleOption;
     private string? _selectedCustomRule3 = NoRuleOption;
@@ -62,9 +65,9 @@ public sealed class ScrollViewModel : ObservableObject
         _enemyCombinationTable = enemyCombinationTable ?? ScrollEnemyCombinationTable.Empty();
         _allPresetOptions = presetTable.Options.ToList();
         _filteredRulePresetOptions = _allPresetOptions;
-        CustomRuleOptions = new[] { NoRuleOption }.Concat(_variantTable.Options).ToList();
         CustomEnvironmentOptions = new[] { DefaultEnvironmentOption }
             .Concat(_environmentTable.Options).ToList();
+        RefreshCustomRuleOptions();
     }
 
     public string QualityText { get => _qualityText; set => SetProperty(ref _qualityText, value); }
@@ -130,7 +133,21 @@ public sealed class ScrollViewModel : ObservableObject
     public string FlagsText { get => _flagsText; private set => SetProperty(ref _flagsText, value); }
     public string MissionVariantText { get => _missionVariantText; private set => SetProperty(ref _missionVariantText, value); }
     public string TerrainCodeText { get => _terrainCodeText; private set => SetProperty(ref _terrainCodeText, value); }
-    public IReadOnlyList<string> CustomRuleOptions { get; }
+    public IReadOnlyList<string> CustomRule1Options
+    {
+        get => _customRule1Options;
+        private set => SetProperty(ref _customRule1Options, value);
+    }
+    public IReadOnlyList<string> CustomRule2Options
+    {
+        get => _customRule2Options;
+        private set => SetProperty(ref _customRule2Options, value);
+    }
+    public IReadOnlyList<string> CustomRule3Options
+    {
+        get => _customRule3Options;
+        private set => SetProperty(ref _customRule3Options, value);
+    }
     public IReadOnlyList<string> CustomEnvironmentOptions { get; }
     public string EnemyCombinationText
     {
@@ -169,7 +186,8 @@ public sealed class ScrollViewModel : ObservableObject
                 EnemyCombinationText = combination.DisplayName;
                 FilteredEnemyCombinationOptions = new[] { combination.DisplayName };
                 IsEnemyCombinationDropDownOpen = false;
-                CustomRuleStatusText = $"已选择敌人组合：{combination.EnemyNames}；种子 0x{combination.Seed:X8}。";
+                RefreshCustomRuleOptions();
+                CustomRuleStatusText = $"已选择敌人组合：{combination.EnemyNames}。规则列表已排除生成算法不允许的顺序；应用时会验证联合种子。";
             }
             finally { _isUpdating = false; }
         }
@@ -180,7 +198,7 @@ public sealed class ScrollViewModel : ObservableObject
         set => SetProperty(ref _isEnemyCombinationDropDownOpen, value);
     }
     public bool HasEnemyCombinations => _enemyCombinationTable.Count > 0;
-    public bool HasCustomRuleOptions => CustomRuleOptions.Count > 1 && _seedResolver is not null;
+    public bool HasCustomRuleOptions => CustomRule1Options.Count > 0 && _seedResolver is not null;
     public bool UseCustomRules
     {
         get => _useCustomRules;
@@ -188,12 +206,29 @@ public sealed class ScrollViewModel : ObservableObject
         {
             if (!SetProperty(ref _useCustomRules, value)) return;
             CustomRuleStatusText = value
-                ? "自定义规则使用已验证的基础任务头部，出现敌人和关联地形也会随种子改变。"
+                ? "规则列表会按等级预算、顺序与冲突组逐级过滤；应用时再验证敌人组合的联合种子。"
                 : "选择具体规则后，应用时会离线搜索对应的地形种子。";
+            if (value) RefreshCustomRuleOptions();
         }
     }
-    public string? SelectedCustomRule1 { get => _selectedCustomRule1; set => SetProperty(ref _selectedCustomRule1, value); }
-    public string? SelectedCustomRule2 { get => _selectedCustomRule2; set => SetProperty(ref _selectedCustomRule2, value); }
+    public string? SelectedCustomRule1
+    {
+        get => _selectedCustomRule1;
+        set
+        {
+            if (!SetProperty(ref _selectedCustomRule1, value)) return;
+            RefreshCustomRuleOptions();
+        }
+    }
+    public string? SelectedCustomRule2
+    {
+        get => _selectedCustomRule2;
+        set
+        {
+            if (!SetProperty(ref _selectedCustomRule2, value)) return;
+            RefreshCustomRuleOptions();
+        }
+    }
     public string? SelectedCustomRule3 { get => _selectedCustomRule3; set => SetProperty(ref _selectedCustomRule3, value); }
     public string? SelectedCustomEnvironment
     {
@@ -273,10 +308,13 @@ public sealed class ScrollViewModel : ObservableObject
             bool resolved;
             if (_selectedEnemyCombination is not null)
             {
-                terrainSeed = _selectedEnemyCombination.Seed;
-                resolved = _seedResolver.Matches(terrainSeed, keys);
-                if (!resolved)
-                    error = "该敌人组合的代表种子不会生成所选特殊规则。请更换敌人组合或规则。";
+                resolved = _seedResolver.TryResolveJoint(
+                    keys,
+                    environment?.ExcludedSelectionKeys ?? Array.Empty<ushort>(),
+                    environment?.EnvironmentKey,
+                    _selectedEnemyCombination.NameHashes,
+                    out terrainSeed,
+                    out error);
             }
             else
             {
@@ -442,6 +480,71 @@ public sealed class ScrollViewModel : ObservableObject
             && left.RuleFlags == right.RuleFlags
             && left.MissionVariant == right.MissionVariant
             && left.TerrainCode == right.TerrainCode;
+
+    private void RefreshCustomRuleOptions()
+    {
+        if (_seedResolver is null)
+        {
+            CustomRule1Options = Array.Empty<string>();
+            CustomRule2Options = Array.Empty<string>();
+            CustomRule3Options = Array.Empty<string>();
+            return;
+        }
+
+        var firstKeys = _seedResolver.GetCompatibleNextKeys(Array.Empty<ushort>());
+        CustomRule1Options = _variantTable.GetOptions(firstKeys);
+        if (!_variantTable.TryResolve(_selectedCustomRule1, out var first)
+            || !firstKeys.Contains(first.SelectionKey))
+        {
+            ResetCustomSelection(ref _selectedCustomRule1, null, nameof(SelectedCustomRule1));
+            ResetCustomSelection(ref _selectedCustomRule2, NoRuleOption, nameof(SelectedCustomRule2));
+            ResetCustomSelection(ref _selectedCustomRule3, NoRuleOption, nameof(SelectedCustomRule3));
+            CustomRule2Options = new[] { NoRuleOption };
+            CustomRule3Options = new[] { NoRuleOption };
+            return;
+        }
+
+        var firstPrefix = new[] { first.SelectionKey };
+        var secondOptions = _variantTable.GetOptions(_seedResolver.GetCompatibleNextKeys(firstPrefix));
+        CustomRule2Options = (_seedResolver.CanTerminateAfter(firstPrefix)
+                ? new[] { NoRuleOption }.Concat(secondOptions)
+                : secondOptions)
+            .ToArray();
+        if (_selectedCustomRule2 == NoRuleOption && CustomRule2Options.Contains(NoRuleOption))
+        {
+            ResetCustomSelection(ref _selectedCustomRule3, NoRuleOption, nameof(SelectedCustomRule3));
+            CustomRule3Options = new[] { NoRuleOption };
+            return;
+        }
+        if (!_variantTable.TryResolve(_selectedCustomRule2, out var second)
+            || !CustomRule2Options.Contains(second.Display))
+        {
+            ResetCustomSelection(ref _selectedCustomRule2, null, nameof(SelectedCustomRule2));
+            ResetCustomSelection(ref _selectedCustomRule3, NoRuleOption, nameof(SelectedCustomRule3));
+            CustomRule3Options = Array.Empty<string>();
+            return;
+        }
+
+        var secondPrefix = new[] { first.SelectionKey, second.SelectionKey };
+        var thirdOptions = _variantTable.GetOptions(_seedResolver.GetCompatibleNextKeys(secondPrefix));
+        CustomRule3Options = (_seedResolver.CanTerminateAfter(secondPrefix)
+                ? new[] { NoRuleOption }.Concat(thirdOptions)
+                : thirdOptions)
+            .ToArray();
+        if (_selectedCustomRule3 == NoRuleOption && CustomRule3Options.Contains(NoRuleOption)) return;
+        if (!_variantTable.TryResolve(_selectedCustomRule3, out var third)
+            || !CustomRule3Options.Contains(third.Display))
+            ResetCustomSelection(ref _selectedCustomRule3,
+                CustomRule3Options.Contains(NoRuleOption) ? NoRuleOption : null,
+                nameof(SelectedCustomRule3));
+    }
+
+    private void ResetCustomSelection(ref string? field, string? value, string propertyName)
+    {
+        if (string.Equals(field, value, StringComparison.Ordinal)) return;
+        field = value;
+        OnPropertyChanged(propertyName);
+    }
 
     private void UpdateFilteredOptions(string? input)
     {

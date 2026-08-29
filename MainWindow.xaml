@@ -587,15 +587,15 @@
                                   SelectedItem="{Binding SelectedCustomEnvironment, Mode=TwoWay}"
                                   IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
                         <TextBlock Text="自定义规则 1" Foreground="#666" Margin="0,0,0,2" />
-                        <ComboBox ItemsSource="{Binding CustomRuleOptions}"
+                        <ComboBox ItemsSource="{Binding CustomRule1Options}"
                                   SelectedItem="{Binding SelectedCustomRule1, Mode=TwoWay}"
                                   IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
                         <TextBlock Text="自定义规则 2" Foreground="#666" Margin="0,0,0,2" />
-                        <ComboBox ItemsSource="{Binding CustomRuleOptions}"
+                        <ComboBox ItemsSource="{Binding CustomRule2Options}"
                                   SelectedItem="{Binding SelectedCustomRule2, Mode=TwoWay}"
                                   IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
                         <TextBlock Text="自定义规则 3" Foreground="#666" Margin="0,0,0,2" />
-                        <ComboBox ItemsSource="{Binding CustomRuleOptions}"
+                        <ComboBox ItemsSource="{Binding CustomRule3Options}"
                                   SelectedItem="{Binding SelectedCustomRule3, Mode=TwoWay}"
                                   IsTextSearchEnabled="True" MaxDropDownHeight="360" Margin="0,0,0,6" />
                     </StackPanel>

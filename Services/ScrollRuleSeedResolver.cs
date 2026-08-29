@@ -44,6 +44,34 @@ public sealed class ScrollRuleSeedResolver
 
     public int CandidateCount => _candidates.Length;
 
+    public IReadOnlySet<ushort> GetCompatibleNextKeys(IReadOnlyList<ushort> selectedKeys)
+    {
+        if (selectedKeys.Count >= 3 || selectedKeys.Distinct().Count() != selectedKeys.Count)
+            return new HashSet<ushort>();
+
+        var result = new HashSet<ushort>();
+        foreach (var candidate in _candidates)
+        {
+            var key = candidate.SelectionKey;
+            if (!candidate.Enabled || key is 0 or ushort.MaxValue || result.Contains(key)
+                || selectedKeys.Contains(key)) continue;
+            var prefix = selectedKeys.Append(key).ToArray();
+            if (CanGeneratePrefix(prefix)) result.Add(key);
+        }
+        return result;
+    }
+
+    public bool CanTerminateAfter(IReadOnlyList<ushort> selectedKeys)
+    {
+        if (selectedKeys.Count is < 1 or > 3) return false;
+        for (var initialRank = 1; initialRank <= 5; initialRank++)
+        {
+            if (TryApplyPrefix(selectedKeys, initialRank, out var currentRank)
+                && currentRank == 0f) return true;
+        }
+        return false;
+    }
+
     public static ScrollRuleSeedResolver LoadDefault()
     {
         var overridePath = AppPaths.GetScrollRuleCandidateTablePath();
@@ -128,6 +156,16 @@ public sealed class ScrollRuleSeedResolver
         out string? error)
         => TryResolveCore(desiredKeys, environment.ExcludedSelectionKeys,
             environment.EnvironmentKey, environment.EnemyNameHashes, out seed, out error);
+
+    public bool TryResolveJoint(
+        IReadOnlyList<ushort> desiredKeys,
+        IReadOnlyCollection<ushort> excludedKeys,
+        ushort? environmentKey,
+        IReadOnlyCollection<uint> enemyNameHashes,
+        out uint seed,
+        out string? error)
+        => TryResolveCore(desiredKeys, excludedKeys, environmentKey,
+            enemyNameHashes, out seed, out error);
 
     private bool TryResolveCore(
         IReadOnlyList<ushort> desiredKeys,
@@ -329,6 +367,63 @@ public sealed class ScrollRuleSeedResolver
             if (currentRank == 0f) return desiredKeys.Count == selectedCount;
         }
         return desiredKeys.Count == selectedCount;
+    }
+
+    private bool CanGeneratePrefix(IReadOnlyList<ushort> keys)
+    {
+        if (keys.Count is < 1 or > 3 || keys.Distinct().Count() != keys.Count
+            || !_firstDrawKeys.Contains(keys[0])) return false;
+        for (var initialRank = 1; initialRank <= 5; initialRank++)
+            if (TryApplyPrefix(keys, initialRank, out _)) return true;
+        return false;
+    }
+
+    private bool TryApplyPrefix(IReadOnlyList<ushort> keys, int initialRank, out float currentRank)
+    {
+        currentRank = 0f;
+        if (!_byKey.TryGetValue(keys[0], out var first)) return false;
+        Span<ushort> selected = stackalloc ushort[3];
+        selected[0] = keys[0];
+        var selectedCount = 1;
+        currentRank = initialRank - first.RankDelta;
+        if (keys.Count == 1) return true;
+        if (currentRank == 0f) return false;
+
+        for (var slot = 1; slot < keys.Count; slot++)
+        {
+            var desiredKey = keys[slot];
+            var desiredIsEligible = false;
+            var largestAbsoluteDelta = 0f;
+            for (var index = 0; index < _candidates.Length; index++)
+            {
+                var candidate = _candidates[index];
+                var key = candidate.SelectionKey;
+                if (!candidate.Enabled || Contains(selected, selectedCount, key)) continue;
+                if (key != 0 && HasConflict(selected, selectedCount, candidate)) continue;
+
+                var delta = candidate.RankDelta;
+                if (slot == 1)
+                {
+                    var rankChange = currentRank - initialRank;
+                    if (rankChange < 0f && delta >= 0f) continue;
+                    if (rankChange > 0f && delta <= 0f) continue;
+                }
+                else
+                {
+                    if (currentRank < 0f && delta > 0f) continue;
+                    if (currentRank > 0f && delta < 0f) continue;
+                    var absoluteDelta = MathF.Abs(delta);
+                    if (absoluteDelta > MathF.Abs(currentRank) || largestAbsoluteDelta > absoluteDelta) continue;
+                    if (absoluteDelta > largestAbsoluteDelta) largestAbsoluteDelta = absoluteDelta;
+                }
+                if (key == desiredKey && candidate.Weights[2] > 0) desiredIsEligible = true;
+            }
+            if (!desiredIsEligible || !_byKey.TryGetValue(desiredKey, out var desired)) return false;
+            selected[selectedCount++] = desiredKey;
+            currentRank -= desired.RankDelta;
+            if (slot + 1 < keys.Count && currentRank == 0f) return false;
+        }
+        return true;
     }
 
     private ushort[] BuildFirstDrawKeys(IReadOnlySet<ushort> excludedKeys)
