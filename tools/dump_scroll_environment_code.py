@@ -15,6 +15,28 @@ RANGES = (
     # Local RNG constructor and next-float routine used by the enemy builder.
     (0x009DA000, 0x1000),
     (0x0030D000, 0x1000),
+    # UI-side conversion of generated 0x14-byte enemy records into the
+    # ordered 0x0C-byte summary array.  The renderer calls RVA 0x5F681C
+    # immediately before localizing exactly the first three records.
+    (0x005F6000, 0x3000),
+    # Renderer-side vector helpers. RVA 0xF63FC0 appends converted enemy
+    # summaries and RVA 0xF63FFC appends their name hashes for UI text.
+    # The range starting at 0xF54000 contains the concrete sorting templates
+    # reached from the final-summary wrappers (notably 0xF5CD50/0xF55200).
+    (0x00F54000, 0xC000),
+    (0x00F06000, 0x3000),
+    (0x00F63000, 0x3000),
+    # Exact final-summary transformation called after RVA 0x1F0C6B9 has
+    # flattened the generated 0x14-byte groups.  These helpers operate on the
+    # 0x0C-byte summary vector immediately before the UI reads its first three
+    # entries, so this is the ordering/filtering chain we need to reproduce.
+    (0x00F69000, 0x5000),  # 0xF69DE0, 0xF6B7C0, 0xF6C360
+    (0x00F8D000, 0x2000),  # 0xF8DA10
+    # Caller and loop that build the ordered 0x0C record array consumed at
+    # RVA 0x1F0C843 and then pass records to the localization path.
+    (0x01F0B000, 0x3000),
+    # Related renderer-side caller observed above the three-name renderer.
+    (0x01EC2000, 0x3000),
     # Includes the budget-constrained enemy-party selector called by
     # Nioh3.exe+0x1029440 (the helper starts at RVA 0x1026FD0).
     (0x1026000, 0x2000),
