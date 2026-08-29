@@ -71,6 +71,9 @@ Require(seedResolver.CandidateCount == 301, "Scroll-rule candidate table did not
 var environmentPresets = ScrollEnvironmentPresetTable.LoadDefault();
 Require(environmentPresets.Options.Count == 13, "Scroll environment presets did not load");
 var enemySeedDecoder = ScrollEnemySeedDecoder.LoadDefault();
+Require(enemySeedDecoder.TryDecodeDisplayedNameHashes(0x0971DC44, 3, out var displayedEnemies)
+    && displayedEnemies.SequenceEqual(new uint[] { 0x0066E9DE, 0x004852EA, 0x00486512 }),
+    "Enemy display ordering did not reproduce 柳生宗矩／小海坊主／古笼火");
 foreach (var environment in environmentPresets.Presets)
 {
     Require(ScrollEnvironmentSeedDecoder.Decode(environment.SourceSeed) == environment.EnvironmentKey,
